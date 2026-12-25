@@ -3,30 +3,42 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Meta – SquizyyMod</title>
 <link rel="stylesheet" href="style.css">
+<nav><a class="brand" href="/">SquizyyMod</a><a href="/">Start</a><a href="meta.html" aria-current="page">Meta</a><a href="profil.html">Profil</a><a href="admin.html">Team</a></nav>
 <main>
   <h1>Secret Meta</h1>
-  <p id="time">Lade...</p>
-  <section><b>Aufträge weit über Marktpreis</b><table id="orders"></table></section>
-  <section><b>Flips: im AH kaufen, an Auftrag liefern</b><table id="flips"></table></section>
-  <p class="warn">Angebote können schon weg sein. Vor dem Kauf im Spiel prüfen. <a href="/">Zur Startseite</a></p>
+  <p class="lead" id="time" role="status">Lade...</p>
+  <section><h2>Flips</h2><p class="muted">Im AH kaufen und an einen Auftrag liefern.</p><ul class="list" id="flips"></ul></section>
+  <section><h2>Aufträge über Marktpreis</h2><p class="muted">Zahlen mehr als doppelt so viel wie der Markt.</p><ul class="list" id="orders"></ul></section>
+  <p class="warn">Angebote können schon weg sein. Vor dem Kauf im Spiel prüfen.</p>
 </main>
 <script>
-  function fill(id, head, rows) {
-    const table = document.getElementById(id);
-    table.replaceChildren(...[head, ...(rows.length ? rows : [['Gerade nichts']])].map((row, i) => {
-      const tr = document.createElement('tr');
-      tr.append(...row.map(v => Object.assign(document.createElement(i ? 'td' : 'th'), { textContent: v })));
-      return tr;
-    }));
+  const money = v => '$' + Number(v).toLocaleString('de-DE');
+  const title = id => String(id).replace('minecraft:', '').split('_').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  // Nur textContent, die Namen kommen von anderen Spielern.
+  const el = (tag, className, ...children) => {
+    const e = Object.assign(document.createElement(tag), { className });
+    e.append(...children);
+    return e;
+  };
+  function deal(item, count, lines, value, note, gold) {
+    const slot = el('div', 'slot', title(item).split(' ').map(w => w[0]).join('').slice(0, 2));
+    slot.setAttribute('aria-hidden', 'true');
+    if (count > 1) slot.append(el('small', '', String(count)));
+    return el('li', 'deal', slot,
+      el('div', '', el('b', '', title(item)), ...lines.map(l => el('span', '', l))),
+      el('div', gold ? 'value gold' : 'value', value, el('span', '', note)));
   }
-  const money = v => '$' + v.toLocaleString('de-DE');
+  function fill(id, rows) {
+    document.getElementById(id).replaceChildren(...(rows.length ? rows : [el('li', 'empty', 'Gerade nichts. Schau in einer Stunde wieder rein.')]));
+  }
   async function load() {
     try {
       const d = await (await fetch('/meta')).json();
-      document.getElementById('time').textContent = 'Stand: ' + new Date(d.updated).toLocaleString('de-DE');
-      fill('orders', ['Item', 'Preis', 'Markt', 'Offen', 'Maximal'], d.orders.map(o => [o.item, money(o.price), money(o.market), o.open, money(o.max)]));
-      fill('flips', ['Item', 'Anzahl', 'Verkäufer', 'Kaufen für', 'Gewinn'], d.flips.map(f => [f.item, f.amount, f.seller, money(f.buy), money(f.profit)]));
-    } catch { document.getElementById('time').textContent = 'Daten gerade nicht erreichbar.'; }
+      fill('flips', d.flips.map(f => deal(f.item, f.amount, [`Kaufen für ${money(f.buy)}`, `Verkäufer: ${f.seller}`], '+' + money(f.profit), 'Gewinn')));
+      fill('orders', d.orders.map(o => deal(o.item, 0, [`${money(o.price)} pro Stück, Markt ${money(o.market)}`, `${o.open.toLocaleString('de-DE')} offen, maximal ${money(o.max)}`],
+        (o.price / o.market).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + '×', 'Marktpreis', true)));
+      document.getElementById('time').textContent = 'Stand: ' + new Date(d.updated).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' Uhr';
+    } catch { document.getElementById('time').textContent = 'Daten gerade nicht erreichbar. Lade die Seite gleich neu.'; }
   }
   load(); setInterval(load, 3600000);
 </script>

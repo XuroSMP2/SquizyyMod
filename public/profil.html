@@ -3,19 +3,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mein Profil – SquizyyMod</title>
 <link rel="stylesheet" href="style.css">
-<style>
-  input,button{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid #35354f;padding:9px;background:#0e0e18;color:#fff}
-  button{background:linear-gradient(90deg,#9b5cff,#ff4fd8);border:0;cursor:pointer}
-  .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-  .row input{flex:1;min-width:140px}
-  td{overflow-wrap:anywhere}
-  [hidden]{display:none!important}
-</style>
+<nav><a class="brand" href="/">SquizyyMod</a><a href="/">Start</a><a href="meta.html">Meta</a><a href="profil.html" aria-current="page">Profil</a><a href="admin.html">Team</a></nav>
 <main>
   <h1>Mein Profil</h1>
   <form id="login">
     <section>
-      <b>Login</b>
+      <h2>Login</h2>
       <div class="row">
         <input id="name" placeholder="Ingame-Name" maxlength="16" autocomplete="username" required>
         <input id="code" type="password" placeholder="Code aus dem Mod" maxlength="8" autocomplete="current-password" required>
@@ -28,11 +21,10 @@
   <div id="panel" hidden>
     <div class="row"><button id="logout">Ausloggen</button></div>
     <section><h2 id="who"></h2><p id="info"></p></section>
-    <section><b>Freunde</b><table id="friends"></table></section>
-    <section><b>Offene Freundschaftsanfragen</b><table id="requests"></table></section>
-    <section><b>Deine Nachrichten der letzten 24 Stunden</b><table id="messages"></table></section>
+    <section><h2>Freunde</h2><table id="friends"></table></section>
+    <section><h2>Offene Freundschaftsanfragen</h2><table id="requests"></table></section>
+    <section><h2>Deine Nachrichten der letzten 24 Stunden</h2><table id="messages"></table></section>
   </div>
-  <p><a href="/">Zur Startseite</a></p>
 </main>
 <script>
   const $ = id => document.getElementById(id);

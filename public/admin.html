@@ -3,36 +3,29 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Team-Login – SquizyyMod</title>
 <link rel="stylesheet" href="style.css">
-<style>
-  input,button,select{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid #35354f;padding:9px;background:#0e0e18;color:#fff}
-  button{background:linear-gradient(90deg,#9b5cff,#ff4fd8);border:0;cursor:pointer}
-  .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-  .row input{flex:1;min-width:140px}
-  td{overflow-wrap:anywhere}
-  [hidden]{display:none!important}
-</style>
+<nav><a class="brand" href="/">SquizyyMod</a><a href="/">Start</a><a href="meta.html">Meta</a><a href="profil.html">Profil</a><a href="admin.html" aria-current="page">Team</a></nav>
 <main>
   <h1>SquizyyMod Team</h1>
   <form id="login">
     <section>
-      <b>Login</b>
+      <h2>Login</h2>
       <div class="row"><input id="key" type="password" placeholder="Passwort" autocomplete="current-password" required><button>Einloggen</button></div>
     </section>
   </form>
   <p id="msg" role="status"></p>
   <div id="panel" hidden>
     <div class="row"><span id="who"></span><button id="reload">Neu laden</button><button id="logout">Ausloggen</button></div>
-    <section><b id="onlineTitle">Spieler</b><table id="online"></table></section>
-    <section><b>Chat der letzten 24 Stunden</b>
+    <section><h2 id="onlineTitle">Spieler</h2><table id="online"></table></section>
+    <section><h2>Chat der letzten 24 Stunden</h2>
       <div class="row"><input id="search" placeholder="Suchen (Name, Text, Clan)"></div>
       <table id="log"></table></section>
-    <section><b>Stummschalten</b>
+    <section><h2>Stummschalten</h2>
       <form class="row" id="mute"><input id="target" placeholder="Spielername" maxlength="30" required><input id="minutes" type="number" min="1" placeholder="Minuten (Standard 60)"><button>Stumm</button></form>
       <table id="mutes"></table></section>
-    <section><b>Gesperrte Wörter</b>
+    <section><h2>Gesperrte Wörter</h2>
       <form class="row" id="word"><input id="newWord" placeholder="Wort" maxlength="30" required><button>Sperren</button></form>
       <table id="words"></table></section>
-    <section><b>Ränge</b>
+    <section><h2>Ränge</h2>
       <form class="row" id="rankForm" hidden><input id="name" placeholder="Ingame-Name" maxlength="17" required>
         <select id="rank"><option value="trusted">TRUSTED</option><option value="vip">VIP</option><option value="mod">MOD</option><option value="admin">ADMIN</option><option value="owner">OWNER</option><option value="media">MEDIA</option></select>
         <button>Rang geben</button></form>

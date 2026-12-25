@@ -3,25 +3,29 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SquizyyMod – offizielle Seite</title>
 <link rel="stylesheet" href="style.css">
+<nav><a class="brand" href="/">SquizyyMod</a><a href="/" aria-current="page">Start</a><a href="meta.html">Meta</a><a href="profil.html">Profil</a><a href="admin.html">Team</a></nav>
 <main>
   <h1>SquizyyMod</h1>
-  <p>Die offizielle Mod-Seite von xCrazySquizyy. Für NexoSMP, Minecraft 1.21.11 (Fabric).</p>
+  <p class="lead">Die offizielle Mod von xCrazySquizyy für NexoSMP. Minecraft 1.21.11 mit Fabric.</p>
   <section>
-    <a class="button" href="https://github.com/XuroSMP2/SquizyyMod/releases/latest/download/SquizyyMod.jar">Mod herunterladen</a>
-    <p id="version"></p>
-    <p class="warn">⚠ DOWNLOAD AUF EIGENE GEFAHR</p>
+    <a class="button big" href="https://github.com/XuroSMP2/SquizyyMod/releases/latest/download/SquizyyMod.jar">Mod herunterladen</a>
+    <p id="version" class="muted"></p>
+    <p class="warn">⚠ Download auf eigene Gefahr</p>
   </section>
   <section>
-    <b>Installation</b>
+    <h2>Installation</h2>
     <ol><li>Fabric Loader (0.19.5 oder neuer) für 1.21.11 installieren.</li>
     <li>Fabric API für 1.21.11 und die SquizyyMod-Datei in den mods-Ordner legen.</li>
     <li>Spiel starten und M drücken.</li></ol>
-    <p>Der Mod aktualisiert sich selbst beim Beenden. Abschalten: im Menü unter „Meta“.</p>
+    <p class="muted">Der Mod aktualisiert sich selbst beim Beenden. Abschalten: im Menü unter „Meta“.</p>
   </section>
-  <section><b>Features</b><p>AH-Preise, Auktion, Giveaway, Freunde und Chat, Ränge, Killstreak, HUD, Rechner, Shulker-Werte.</p>
-    <p><a href="meta.html">→ Secret Meta (stündlich neu)</a></p>
-    <p><a href="profil.html">→ Mein Profil (Login mit Code aus dem Mod)</a></p>
-    <p><a href="admin.html">→ Team-Login</a></p></section>
+  <section><h2>Features</h2><p>AH-Preise, Auktion, Giveaway, Freunde und Chat, Ränge, Killstreak, HUD, Rechner, Shulker-Werte.</p>
+    <ul class="links">
+      <li><a href="meta.html">Secret Meta</a><span>Lohnende Aufträge und Flips, stündlich neu</span></li>
+      <li><a href="profil.html">Mein Profil</a><span>Login mit dem Code aus dem Mod</span></li>
+      <li><a href="admin.html">Team-Login</a><span>Für Admin und Mods</span></li>
+    </ul>
+  </section>
 </main>
 <script>
   fetch('https://api.github.com/repos/XuroSMP2/SquizyyMod/releases/latest').then(r => r.ok ? r.json() : null).then(d => {
