@@ -23,7 +23,8 @@ export const LAYOUT = [
     ['chat', '🟥', 'chat', 'text'],
     ['ideen', '♦️', 'ideen', 'forum'],
     ['market', '⭕', 'market', 'text'],
-    ['trusted', '🔺', 'trusted-market', 'text', 'trusted']]],
+    ['trusted', '🔺', 'trusted-market', 'text', 'trusted'],
+    ['suggestions', '🔒', 'preis-vorschläge', 'text', 'team']]],
   ['Tickets', [
     ['support', '🎴', 'ticket-support', 'text', 'readonly'],
     ['spawner', '💵', 'spawner-handel', 'text', 'readonly'],
@@ -67,6 +68,7 @@ export function overwrites(guild, mode, roles) {
   const bot = { id: guild.client.user.id, allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory] };
   const writing = [P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.CreatePrivateThreads];
   if (mode === 'readonly') return [{ id: everyone, deny: writing }, { id: roles.team.id, allow: writing }, bot];
+  if (mode === 'team') return [{ id: everyone, deny: [P.ViewChannel] }, { id: roles.team.id, allow: [P.ViewChannel, ...writing] }, bot];
   if (mode === 'trusted') return [{ id: everyone, deny: writing }, { id: roles.trusted.id, allow: writing }, { id: roles.team.id, allow: writing }, bot];
   if (mode === 'clan') return [{ id: everyone, deny: [P.Connect] }, { id: roles.clan.id, allow: [P.Connect] }, { id: roles.team.id, allow: [P.Connect] },
     { id: guild.client.user.id, allow: [P.ViewChannel, P.Connect] }];

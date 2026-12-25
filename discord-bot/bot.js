@@ -3,6 +3,7 @@ import { ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilde
 import { data, save } from './store.js';
 import { CLAN, TICKETS, button, embed, setup } from './setup.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
+import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
@@ -18,6 +19,7 @@ export const commands = [
       .addStringOption(o => o.setName('spawner').setDescription('z. B. Skelett').setMaxLength(30).setRequired(true).setAutocomplete(true))
       .addStringOption(o => o.setName('kaufen').setDescription('Wir kaufen für, z. B. 30m (- löscht)').setMaxLength(20))
       .addStringOption(o => o.setName('verkaufen').setDescription('Wir verkaufen für, z. B. 35m (- löscht)').setMaxLength(20)))
+    .addSubcommand(s => s.setName('vorschlag').setDescription('Preisvorschläge nach den aktuellen Marktpreisen'))
     .addSubcommand(s => s.setName('entfernen').setDescription('Spawner von der Tafel nehmen')
       .addStringOption(o => o.setName('spawner').setDescription('Spawner').setRequired(true).setAutocomplete(true)))),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
@@ -107,6 +109,14 @@ async function onButton(i) {
     await whisper(i, 'Ticket wird geschlossen.');
     return i.channel.delete();
   }
+  if (kind === 'vorschlag') {
+    if (!i.memberPermissions.has(P.ManageGuild)) return whisper(i, 'Nur für das Team mit „Server verwalten“.');
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const count = applySuggestion();
+    if (!count) return i.editReply('Dieser Vorschlag ist nicht mehr aktuell.');
+    await updateSpawnerBoard(i.guild);
+    return i.editReply(`${count} Preise übernommen, die Tafel ist aktualisiert.`);
+  }
   if (kind === 'liveping') {
     const role = i.guild.roles.cache.find(r => r.name === 'Live Ping');
     if (!role) return whisper(i, 'Die Rolle fehlt, bitte /setup ausführen.');
@@ -135,6 +145,10 @@ async function onCommand(i) {
     await updateSpawnerBoard(i.guild);
     return i.editReply(`Fertig: ${r.created} Kanäle neu angelegt.` + (r.community ? '' :
       '\nDein Server ist kein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.'));
+  }
+  if (name === 'spawner' && i.options.getSubcommand() === 'vorschlag') {
+    const list = await newSuggestion();
+    return i.editReply(list.length ? suggestionMessage(list) : 'Kein Vorschlag: Die Drop-Preise haben sich seit dem letzten Setzen kaum geändert.');
   }
   if (name === 'spawner') {
     const spawner = i.options.getString('spawner');

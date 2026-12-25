@@ -15,9 +15,21 @@ export function setSpawner(name, buy, sell) {
   const entry = data.spawners[id] ?? { name: title, buy: '', sell: '' };
   if (buy) entry.buy = buy.trim() === '-' ? '' : buy.trim();
   if (sell) entry.sell = sell.trim() === '-' ? '' : sell.trim();
+  // Neuer Preis, neuer Vergleichswert für die Vorschläge.
+  delete entry.ref;
   data.spawners[id] = entry;
   save();
   return null;
+}
+
+// Startpreise, nur beim allerersten Start und ohne vorhandene Einträge.
+const START = [['Skelett', '30m', '35m'], ['Creeper', '18m', ''], ['Eisengolem', '18m', '26m'], ['Spinne', '8m', ''],
+  ['Blaze', '10m', '14.3m'], ['Kuh', '10.5m', '12m'], ['Piglin', '8m', '9.2m']];
+export function seedSpawners() {
+  if (data.seeded) return;
+  if (!spawnerList().length) for (const [name, buy, sell] of START) data.spawners[name.toLowerCase()] = { name, buy, sell };
+  data.seeded = true;
+  save();
 }
 
 export function removeSpawner(name) {

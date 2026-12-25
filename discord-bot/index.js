@@ -4,6 +4,8 @@ import { embed } from './setup.js';
 import { data } from './store.js';
 import { checkTwitch } from './twitch.js';
 import { startApi } from './api.js';
+import { seedSpawners, updateSpawnerBoard } from './spawner.js';
+import { postSuggestion } from './suggest.js';
 
 const { DISCORD_TOKEN, GUILD_ID, PORT = 3000 } = process.env;
 if (!DISCORD_TOKEN || !GUILD_ID) {
@@ -28,6 +30,9 @@ async function start(welcome) {
     await guild.channels.fetch();
     console.log(`Online als ${client.user.tag} auf ${guild.name}`);
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
+    seedSpawners();
+    await updateSpawnerBoard(guild).catch(e => console.error(e.message));
+    every(3_600_000, () => postSuggestion(guild));
     every(15_000, () => endGiveaways(client));
     every(60_000, () => checkTwitch(guild));
   });

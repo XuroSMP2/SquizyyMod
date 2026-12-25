@@ -32,8 +32,11 @@ In der Datei `discord.json` (Hauptordner des Repos) die Railway-Adresse eintrage
 { "bot": "https://dein-bot.up.railway.app" }
 ```
 
+## Preisvorschläge
+Ändert sich der Marktwert der Drops um mindestens 5 %, postet der Bot im Kanal `preis-vorschläge` neue Preise. Erst der Knopf „Vorschlag übernehmen“ ändert die Tafel.
+
 ## Website
 Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auktionen, Aufträge, Flips, Itempreise, Clans, Rangliste).
 
 ## 4. Befehle
-`/setup`, `/spawner setzen`, `/spawner entfernen`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
+`/setup`, `/spawner setzen`, `/spawner entfernen`, `/spawner vorschlag`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
