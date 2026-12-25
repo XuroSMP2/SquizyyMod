@@ -15,9 +15,24 @@ export default async req => {
   if (req.method !== 'POST') return new Response('', { status: 405 });
 
   let m; try { m = await req.json(); } catch { return new Response('', { status: 400 }); }
-  const key = process.env.ADMIN_KEY;
-  if (!key) return Response.json({ error: 'ADMIN_KEY ist in Netlify noch nicht gesetzt.' }, { status: 500 });
-  if (!timingSafeEqual(hash(m.key), hash(key))) return Response.json({ error: 'Falsches Passwort.' }, { status: 401 });
+  const { ADMIN_KEY, MOD_KEY } = process.env;
+  if (!ADMIN_KEY) return Response.json({ error: 'ADMIN_KEY ist in Netlify noch nicht gesetzt.' }, { status: 500 });
+  const is = key => Boolean(key) && timingSafeEqual(hash(m.key), hash(key));
+  const role = is(ADMIN_KEY) ? 'admin' : is(MOD_KEY) ? 'mod' : null;
+  if (!role) return Response.json({ error: 'Falsches Passwort.' }, { status: 401 });
+
+  if (m.action === 'overview') {
+    const now = Date.now();
+    const keys = async prefix => (await db.list({ prefix })).blobs.map(b => b.key);
+    const read = async list => (await Promise.all(list.map(async k =>
+      ({ key: k.slice(k.indexOf('/') + 1), ...await db.get(k, { type: 'json' }) }))));
+    const online = (await read(await keys('online/'))).map(o => ({ name: o.key, at: o.at })).sort((a, b) => b.at - a.at);
+    const mutes = (await read(await keys('mute/'))).filter(x => x.until > now).map(x => ({ name: x.key, until: x.until }));
+    const recent = (await keys('log/')).filter(k => Number(k.slice(4, 17)) > now - 86_400_000).sort().reverse().slice(0, 200);
+    const log = (await read(recent)).filter(x => x.from);
+    const words = (await db.get('badwords', { type: 'json' })) ?? [];
+    return Response.json({ role, now, ranks, online, mutes, words, log });
+  }
 
   if (['mute', 'unmute', 'addword', 'delword'].includes(m.action)) {
     const value = String(m.name ?? '').trim().toLowerCase();
@@ -40,6 +55,7 @@ export default async req => {
   }
 
   if (m.action === 'add' || m.action === 'remove') {
+    if (role !== 'admin') return Response.json({ error: 'Nur der Admin darf Ränge ändern.' }, { status: 403 });
     const name = String(m.name ?? '').trim();
     if (!/^\.?\w{1,16}$/.test(name)) return Response.json({ error: 'Ungültiger Name.' }, { status: 400 });
     ranks = Object.fromEntries(Object.entries(ranks).filter(([n]) => n.toLowerCase() !== name.toLowerCase()));

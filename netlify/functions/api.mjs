@@ -63,6 +63,10 @@ export default async req => {
     state.times.push(now);
     state.at = now;
     state.last = text.toLowerCase();
+    // Verlauf für die Admin-Seite, 24 Stunden lang.
+    await db.setJSON(`log/${now}-${random().slice(0, 6)}`, { at: now, from: name, text, clan, blocked: reason });
+    const expired = (await keys('log/')).filter(k => Number(k.slice(4, 17)) < now - 86_400_000);
+    await Promise.all(expired.map(k => db.delete(k)));
     if (reason) {
       // 3 Verstöße in 10 Minuten = 10 Minuten stumm.
       state.strikes = [...state.strikes.filter(t => now - t < 600_000), now];

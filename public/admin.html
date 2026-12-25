@@ -1,50 +1,123 @@
 <!doctype html>
 <html lang="de">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SquizyyMod TRUSTED</title>
+<title>Team-Login – SquizyyMod</title>
+<link rel="stylesheet" href="style.css">
 <style>
-  body{margin:0;background:#0e0e18;color:#fff;font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:24px}
-  main{width:100%;max-width:420px;background:#161624;border:1px solid #9b5cff;border-radius:14px;padding:20px;box-shadow:0 0 40px #9b5cff44}
-  h1{margin:0 0 16px;font-size:22px;color:#ffc94a}
-  input,button,select{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid #35354f;padding:10px}
-  input,select{width:100%;margin-bottom:8px;background:#0e0e18;color:#fff}
-  button{background:linear-gradient(90deg,#9b5cff,#ff4fd8);color:#fff;border:0;cursor:pointer}
-  li{display:flex;justify-content:space-between;align-items:center;margin:6px 0;padding:6px 10px;background:#1c1c2c;border-radius:8px}
-  ul{padding:0;list-style:none}
+  input,button,select{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid #35354f;padding:9px;background:#0e0e18;color:#fff}
+  button{background:linear-gradient(90deg,#9b5cff,#ff4fd8);border:0;cursor:pointer}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .row input{flex:1;min-width:140px}
+  td{overflow-wrap:anywhere}
+  [hidden]{display:none!important}
 </style>
 <main>
-  <h1>★ Ränge verwalten</h1>
-  <input id="key" type="password" placeholder="Admin-Passwort">
-  <input id="name" placeholder="Ingame-Name" maxlength="17">
-  <select id="rank"><option value="trusted">TRUSTED</option><option value="vip">VIP</option><option value="mod">MOD</option><option value="admin">ADMIN</option><option value="owner">OWNER</option><option value="media">MEDIA</option></select>
-  <button id="add">Hinzufügen</button> <button id="load">Liste anzeigen</button>
-  <h1>AutoMod</h1>
-  <input id="target" placeholder="Spielername oder Wort" maxlength="30">
-  <input id="minutes" type="number" placeholder="Minuten stumm (Standard 60)">
-  <button data-a="mute">Stumm</button> <button data-a="unmute">Entstummen</button>
-  <button data-a="addword">Wort sperren</button> <button data-a="delword">Wort freigeben</button>
-  <p id="msg"></p><ul id="list"></ul>
+  <h1>SquizyyMod Team</h1>
+  <form id="login">
+    <section>
+      <b>Login</b>
+      <div class="row"><input id="key" type="password" placeholder="Passwort" autocomplete="current-password" required><button>Einloggen</button></div>
+    </section>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="panel" hidden>
+    <div class="row"><span id="who"></span><button id="reload">Neu laden</button><button id="logout">Ausloggen</button></div>
+    <section><b id="onlineTitle">Spieler</b><table id="online"></table></section>
+    <section><b>Chat der letzten 24 Stunden</b>
+      <div class="row"><input id="search" placeholder="Suchen (Name, Text, Clan)"></div>
+      <table id="log"></table></section>
+    <section><b>Stummschalten</b>
+      <form class="row" id="mute"><input id="target" placeholder="Spielername" maxlength="30" required><input id="minutes" type="number" min="1" placeholder="Minuten (Standard 60)"><button>Stumm</button></form>
+      <table id="mutes"></table></section>
+    <section><b>Gesperrte Wörter</b>
+      <form class="row" id="word"><input id="newWord" placeholder="Wort" maxlength="30" required><button>Sperren</button></form>
+      <table id="words"></table></section>
+    <section><b>Ränge</b>
+      <form class="row" id="rankForm" hidden><input id="name" placeholder="Ingame-Name" maxlength="17" required>
+        <select id="rank"><option value="trusted">TRUSTED</option><option value="vip">VIP</option><option value="mod">MOD</option><option value="admin">ADMIN</option><option value="owner">OWNER</option><option value="media">MEDIA</option></select>
+        <button>Rang geben</button></form>
+      <table id="ranks"></table></section>
+  </div>
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  async function call(action, name) {
-    $('msg').textContent = 'Lade...';
-    try {
-      const r = await fetch('/trusted', { method: 'POST', body: JSON.stringify({ key: $('key').value, action, name, rank: $('rank').value, minutes: $('minutes').value }) });
-      const data = await r.json();
-      if (!r.ok) return $('msg').textContent = data.error;
-      $('msg').textContent = data.msg ?? Object.keys(data.ranks).length + ' Spieler';
-      $('list').replaceChildren(...Object.entries(data.ranks).map(([n, rank]) => {
-        const li = document.createElement('li'), b = document.createElement('button');
-        b.textContent = 'Entfernen';
-        b.onclick = () => call('remove', n);
-        li.append(n + ' – ' + rank.toUpperCase(), b);
-        return li;
-      }));
-    } catch { $('msg').textContent = 'Fehler, bitte kurz warten und erneut versuchen.'; }
+  let key = sessionStorage.getItem('key') ?? '', data;
+  const time = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  async function post(body) {
+    const r = await fetch('/trusted', { method: 'POST', body: JSON.stringify({ key, ...body }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) logout();
+    if (!r.ok) throw new Error(d.error ?? 'Fehler, bitte kurz warten und erneut versuchen.');
+    return d;
   }
-  $('add').onclick = () => call('add', $('name').value);
-  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => call(b.dataset.a, $('target').value));
-  $('load').onclick = () => call('list');
+  async function load() {
+    try {
+      data = await post({ action: 'overview' });
+      sessionStorage.setItem('key', key);
+      $('login').hidden = true;
+      $('panel').hidden = false;
+      render();
+      return true;
+    } catch (e) { $('msg').textContent = e.message; return false; }
+  }
+  async function act(body) {
+    try {
+      const d = await post(body);
+      if (await load()) $('msg').textContent = d.msg ?? 'Gespeichert.';
+    } catch (e) { $('msg').textContent = e.message; }
+  }
+  function logout() {
+    key = '';
+    data = null;
+    sessionStorage.removeItem('key');
+    document.querySelectorAll('table').forEach(t => t.replaceChildren());
+    $('login').hidden = false;
+    $('panel').hidden = true;
+  }
+  const button = (text, run) => Object.assign(document.createElement('button'), { textContent: text, onclick: run });
+  // Alles als Text einsetzen, damit niemand über den Chat HTML einschleusen kann.
+  function fill(id, head, rows) {
+    $(id).replaceChildren(...[head, ...(rows.length ? rows : [['Nichts vorhanden']])].map((row, i) => {
+      const tr = document.createElement('tr');
+      tr.append(...row.map(v => {
+        const cell = document.createElement(i ? 'td' : 'th');
+        cell.append(v);
+        return cell;
+      }));
+      return tr;
+    }));
+  }
+  function render() {
+    const admin = data.role === 'admin';
+    $('who').textContent = 'Eingeloggt als ' + (admin ? 'Admin' : 'Mod');
+    $('rankForm').hidden = !admin;
+    const on = o => data.now - o.at < 30000;
+    $('onlineTitle').textContent = `Spieler: ${data.online.filter(on).length} online, ${data.online.length} insgesamt`;
+    fill('online', ['Name', 'Status'], data.online.map(o => [o.name, on(o) ? '🟢 online' : 'zuletzt ' + time(o.at)]));
+    renderLog();
+    fill('mutes', ['Name', 'Bis', ''], data.mutes.map(x => [x.name, time(x.until), button('Entstummen', () => act({ action: 'unmute', name: x.name }))]));
+    fill('words', ['Wort', ''], data.words.map(w => [w, button('Freigeben', () => act({ action: 'delword', name: w }))]));
+    fill('ranks', ['Name', 'Rang', ''], Object.entries(data.ranks).map(([n, r]) =>
+      [n, r.toUpperCase(), admin ? button('Entfernen', () => act({ action: 'remove', name: n })) : '']));
+  }
+  function renderLog() {
+    const q = $('search').value.toLowerCase();
+    fill('log', ['Zeit', 'Name', 'Chat', 'Nachricht', ''], data.log
+      .filter(x => `${x.from} ${x.text} ${x.clan ?? ''}`.toLowerCase().includes(q))
+      .map(x => [time(x.at), x.from, x.clan ?? 'Alle', x.blocked ? `⛔ ${x.text} (${x.blocked})` : x.text,
+        button('Stumm', () => { $('target').value = x.from; $('target').focus(); })]));
+  }
+  const submit = (id, run) => $(id).onsubmit = e => { e.preventDefault(); run(); };
+  submit('login', () => { key = $('key').value; $('key').value = ''; $('msg').textContent = 'Lade...'; load().then(ok => ok && ($('msg').textContent = '')); });
+  submit('mute', () => act({ action: 'mute', name: $('target').value, minutes: $('minutes').value }));
+  submit('word', () => act({ action: 'addword', name: $('newWord').value }).then(() => $('newWord').value = ''));
+  submit('rankForm', () => act({ action: 'add', name: $('name').value, rank: $('rank').value }));
+  $('search').oninput = () => data && renderLog();
+  $('reload').onclick = load;
+  $('logout').onclick = () => { logout(); $('msg').textContent = 'Ausgeloggt.'; };
+  // Alle 20 Sekunden neu laden, nur wenn die Seite sichtbar ist.
+  setInterval(() => { if (data && !document.hidden) load(); }, 20000);
+  if (key) load();
 </script>
 </html>
