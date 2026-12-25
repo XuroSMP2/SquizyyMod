@@ -1,14 +1,14 @@
 // Befehle, Knöpfe, Giveaways, Preise.
-import { ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
-import { CLAN, TICKETS, button, embed, setup } from './setup.js';
+import { CLAN, TICKETS, button, embed, setup, wipe } from './setup.js';
 import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
-  admin(new SlashCommandBuilder().setName('setup').setDescription('Baut Kanäle, Rollen und Tickets auf')),
+  admin(new SlashCommandBuilder().setName('setup').setDescription('Löscht alle Kanäle und baut den Server neu auf (mit Rückfrage)')),
   admin(new SlashCommandBuilder().setName('preis').setDescription('Marktpreise, die auch die Mod zeigt')
     .addSubcommand(s => s.setName('setzen').setDescription('Preis setzen oder ändern')
       .addStringOption(o => o.setName('item').setDescription('z. B. Elytra').setMaxLength(40).setRequired(true))
@@ -106,8 +106,29 @@ async function openTicket(i, key) {
   } finally { opening.delete(tag); }
 }
 
+let building = false;
+async function runSetup(i, mode) {
+  if (!i.memberPermissions.has(P.Administrator)) return whisper(i, '/setup darf nur ein Administrator ausführen.');
+  if (mode === 'cancel') return i.update({ content: 'Abgebrochen, nichts wurde verändert.', components: [] });
+  if (building) return whisper(i, 'Der Aufbau läuft schon.');
+  building = true;
+  try {
+    await i.update({ content: 'Ich baue auf, das dauert einen Moment...', components: [] });
+    const removed = mode === 'wipe' ? await wipe(i.guild) : null;
+    const r = await setup(i.guild);
+    await updateSpawnerBoard(i.guild);
+    if (Object.keys(data.prices).length) await updateBoard(i.guild);
+    const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
+      + (removed?.kept ? `\n${removed.kept} Kanäle ließ Discord nicht löschen.` : '')
+      + (r.community ? '' : '\nKein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.');
+    // Der Kanal mit dem Befehl kann gelöscht sein, dann kommt die Meldung per Direktnachricht.
+    await i.editReply(text).catch(() => i.user.send(text).catch(() => {}));
+  } finally { building = false; }
+}
+
 async function onButton(i) {
   const [kind, key] = i.customId.split(':');
+  if (kind === 'setup') return runSetup(i, key);
   if (kind === 'ticket') return openTicket(i, key);
   if (kind === 'close') {
     const owner = i.channel.topic?.split(':')[2];
@@ -149,10 +170,14 @@ async function onCommand(i) {
   if (!i.memberPermissions.has(P.ManageGuild)) return whisper(i, 'Nur für das Team mit „Server verwalten“.');
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   if (name === 'setup') {
-    const r = await setup(i.guild);
-    await updateSpawnerBoard(i.guild);
-    return i.editReply(`Fertig: ${r.created} Kanäle neu angelegt.` + (r.community ? '' :
-      '\nDein Server ist kein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.'));
+    if (!i.memberPermissions.has(P.Administrator)) return i.editReply('/setup darf nur ein Administrator ausführen.');
+    const count = (await i.guild.channels.fetch()).size;
+    const choice = (id, label, style) => new ButtonBuilder().setCustomId(`setup:${id}`).setLabel(label).setStyle(style);
+    return i.editReply({
+      content: `⚠️ **Neu aufbauen löscht alle ${count} Kanäle und Kategorien**, mit allen Nachrichten und offenen Tickets. Das lässt sich nicht rückgängig machen.\nRollen, Ränge und Preise bleiben.`,
+      components: [new ActionRowBuilder().addComponents(choice('wipe', 'Alles löschen und neu', ButtonStyle.Danger),
+        choice('add', 'Nur Fehlendes ergänzen', ButtonStyle.Primary), choice('cancel', 'Abbrechen', ButtonStyle.Secondary))]
+    });
   }
   if (name === 'rang') {
     const key = i.options.getString('rang'), give = i.options.getSubcommand() === 'geben';
@@ -226,6 +251,6 @@ export async function handle(i) {
   } catch (e) {
     console.error(e);
     const content = e.code === 50013 ? 'Mir fehlen Rechte. Zieh die Bot-Rolle in den Server-Einstellungen nach oben.' : 'Das hat nicht geklappt. Details stehen im Railway-Log.';
-    if (i.isRepliable()) await (i.deferred || i.replied ? i.editReply(content) : whisper(i, content)).catch(() => {});
+    if (i.isRepliable()) await (i.deferred || i.replied ? i.editReply(content) : whisper(i, content)).catch(() => i.user.send(content).catch(() => {}));
   }
 }

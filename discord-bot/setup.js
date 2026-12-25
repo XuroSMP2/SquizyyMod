@@ -72,6 +72,23 @@ export function overwrites(guild, mode, roles) {
   return [];
 }
 
+/** Löscht ALLE Kanäle und Kategorien. Rollen, Ränge und Preise bleiben. */
+export async function wipe(guild) {
+  const all = [...(await guild.channels.fetch()).values()].filter(Boolean);
+  // Kategorien zuletzt.
+  all.sort((a, b) => (a.type === ChannelType.GuildCategory) - (b.type === ChannelType.GuildCategory));
+  let deleted = 0, kept = 0;
+  for (const channel of all) {
+    // Manche Kanäle eines Community-Servers lässt Discord nicht löschen.
+    try { await channel.delete('Neuaufbau mit /setup'); deleted++; }
+    catch (e) { console.warn(`Nicht gelöscht: ${channel.name}: ${e.message}`); kept++; }
+  }
+  // Alles, was auf gelöschte Kanäle und Nachrichten zeigt, vergessen.
+  Object.assign(data, { channels: {}, giveaways: {}, board: null, spawnerBoard: null, rankBoard: null, lastSuggestion: '' });
+  save();
+  return { deleted, kept };
+}
+
 export async function setup(guild) {
   await guild.channels.fetch();
   await guild.roles.fetch();

@@ -39,4 +39,6 @@ In der Datei `discord.json` (Hauptordner des Repos) die Railway-Adresse eintrage
 Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auktionen, Aufträge, Flips, Itempreise, Clans, Rangliste).
 
 ## 4. Befehle
+`/setup` fragt nach: **Alles löschen und neu** entfernt alle Kanäle samt Nachrichten, **Nur Fehlendes ergänzen** lässt alles stehen.
+
 `/setup`, `/rang geben`, `/rang entfernen`, `/spawner setzen`, `/spawner entfernen`, `/spawner vorschlag`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
