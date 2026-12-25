@@ -1,22 +1,52 @@
-// Öffentliche Daten für die Mod: Links, Live-Status, Preise. Keine Geheimnisse.
+// Website (Nexo Market) und öffentliche Daten für die Mod. Keine Geheimnisse.
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { priceList } from './bot.js';
+import { spawnerList } from './spawner.js';
+import { market } from './market.js';
 import * as twitch from './twitch.js';
-import { channels } from './twitch.js';
 
 const link = value => /^https:\/\//.test(value ?? '') ? value : '';
+const spawnerPrice = s => [s.buy && `Ankauf ${s.buy}`, s.sell && `Verkauf ${s.sell}`].filter(Boolean).join(' / ');
 
 export const publicData = () => ({
   invite: link(process.env.DISCORD_INVITE),
-  twitch: channels().length ? `https://twitch.tv/${channels()[0]}` : '',
+  twitch: twitch.channels().length ? `https://twitch.tv/${twitch.channels()[0]}` : '',
   tiktok: link(process.env.TIKTOK_URL),
   youtube: link(process.env.YOUTUBE_URL),
   live: twitch.live,
-  prices: priceList()
+  // Die Mod zeigt Spawner zusammen mit den Marktpreisen.
+  prices: [...spawnerList().map(s => ({ item: `${s.name}-Spawner`, price: spawnerPrice(s) })), ...priceList()]
 });
 
-export const startApi = port => createServer((req, res) => {
-  const found = req.method === 'GET' && req.url === '/api/public';
-  res.writeHead(found || req.url === '/' ? 200 : 404, { 'content-type': 'application/json; charset=utf-8' });
-  res.end(found ? JSON.stringify(publicData()) : '{"ok":true}');
+// Nur diese Dateien werden ausgeliefert.
+const FILES = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/font.woff2': ['jersey-15-latin-400-normal.woff2', 'font/woff2'],
+  '/font-license.txt': ['jersey-15-LICENSE.txt', 'text/plain; charset=utf-8']
+};
+
+function send(req, res, status, type, body) {
+  const gzip = /gzip/.test(req.headers['accept-encoding'] ?? '') && !type.startsWith('font');
+  res.writeHead(status, { 'content-type': type, 'x-content-type-options': 'nosniff', ...(gzip ? { 'content-encoding': 'gzip' } : {}) });
+  res.end(gzip ? gzipSync(body) : body);
+}
+const json = (req, res, status, value) => send(req, res, status, 'application/json; charset=utf-8', JSON.stringify(value));
+
+export const startApi = port => createServer(async (req, res) => {
+  try {
+    const path = req.url.split('?')[0];
+    if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
+    if (path === '/api/public') return json(req, res, 200, publicData());
+    if (path === '/api/market') return json(req, res, 200, { ...await market(), spawners: spawnerList(), invite: link(process.env.DISCORD_INVITE) });
+    if (!Object.hasOwn(FILES, path)) return json(req, res, 404, { error: 'Nicht gefunden' });
+    const [file, type] = FILES[path];
+    send(req, res, 200, type, await readFile(new URL(`./web/${file}`, import.meta.url)));
+  } catch (e) {
+    console.error(e.message);
+    json(req, res, 502, { error: 'Daten gerade nicht erreichbar.' });
+  }
 }).listen(port);

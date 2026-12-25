@@ -40,6 +40,8 @@ export const LAYOUT = [
 export const TICKETS = {
   support: ['Support', 'Du brauchst Hilfe? Öffne ein Ticket.'],
   spawner: ['Spawner-Handel', 'Spawner kaufen oder verkaufen.'],
+  spawnerverkauf: ['Spawner verkaufen', 'Welche Spawner und wie viele willst du uns verkaufen?'],
+  spawnerkauf: ['Spawner kaufen', 'Welche Spawner und wie viele willst du kaufen?'],
   berry: ['Berry-Farm-Ankauf', 'Verkaufe deine Berry-Farm-Erträge.'],
   bewerbung: ['Clan-Bewerbung', `Bewirb dich beim ${CLAN}-Clan: Ingame-Name, Alter, Spielzeit.`],
   mapartticket: ['Mapart', 'Mapart bestellen oder anbieten.']
@@ -111,7 +113,7 @@ export async function setup(guild) {
   if (made.welcome) await made.welcome.send({ embeds: [embed(`Willkommen bei ${CLAN}!`, 'Lies zuerst die Regeln und schau dich um.')] });
   if (made.twitch) await made.twitch.send({ embeds: [embed('🔴 Live-Meldungen', 'Klick den Knopf, um bei jedem Stream gepingt zu werden.')], components: [button('liveping', 'Live-Ping an/aus')] });
   for (const [key, [title, text]] of Object.entries(TICKETS)) {
-    if (made[key]) await made[key].send({ embeds: [embed(`🎫 ${title}`, text)], components: [button(`ticket:${key}`, 'Ticket öffnen')] });
+    if (made[key] && !key.startsWith('spawner')) await made[key].send({ embeds: [embed(`🎫 ${title}`, text)], components: [button(`ticket:${key}`, 'Ticket öffnen')] });
   }
   return { created, community };
 }

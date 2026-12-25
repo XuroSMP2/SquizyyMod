@@ -23,6 +23,7 @@
 | `TWITCH_CHANNELS` | | Namen mit Komma, der erste erscheint in der Mod |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | für Live-Meldungen | https://dev.twitch.tv/console/apps |
 | `TIKTOK_URL`, `YOUTUBE_URL` | | ganze Links mit `https://` |
+| `SPAWNER_BANNER` | | Bildlink (`https://`) unter der Spawner-Tafel |
 
 ## 3. Mod verbinden
 In der Datei `discord.json` (Hauptordner des Repos) die Railway-Adresse eintragen:
@@ -31,5 +32,8 @@ In der Datei `discord.json` (Hauptordner des Repos) die Railway-Adresse eintrage
 { "bot": "https://dein-bot.up.railway.app" }
 ```
 
+## Website
+Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auktionen, Aufträge, Flips, Itempreise, Clans, Rangliste).
+
 ## 4. Befehle
-`/setup`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
+`/setup`, `/spawner setzen`, `/spawner entfernen`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`

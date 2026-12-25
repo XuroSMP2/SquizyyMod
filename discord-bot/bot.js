@@ -2,6 +2,7 @@
 import { ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
 import { CLAN, TICKETS, button, embed, setup } from './setup.js';
+import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
@@ -12,6 +13,13 @@ export const commands = [
       .addStringOption(o => o.setName('preis').setDescription('z. B. 250k').setMaxLength(20).setRequired(true)))
     .addSubcommand(s => s.setName('entfernen').setDescription('Preis löschen')
       .addStringOption(o => o.setName('item').setDescription('Item').setRequired(true).setAutocomplete(true)))),
+  admin(new SlashCommandBuilder().setName('spawner').setDescription('Spawner-Preise für Ankauf und Verkauf')
+    .addSubcommand(s => s.setName('setzen').setDescription('Preise setzen oder ändern')
+      .addStringOption(o => o.setName('spawner').setDescription('z. B. Skelett').setMaxLength(30).setRequired(true).setAutocomplete(true))
+      .addStringOption(o => o.setName('kaufen').setDescription('Wir kaufen für, z. B. 30m (- löscht)').setMaxLength(20))
+      .addStringOption(o => o.setName('verkaufen').setDescription('Wir verkaufen für, z. B. 35m (- löscht)').setMaxLength(20)))
+    .addSubcommand(s => s.setName('entfernen').setDescription('Spawner von der Tafel nehmen')
+      .addStringOption(o => o.setName('spawner').setDescription('Spawner').setRequired(true).setAutocomplete(true)))),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   admin(new SlashCommandBuilder().setName('giveaway').setDescription('Startet ein Giveaway')
     .addStringOption(o => o.setName('preis').setDescription('Was wird verlost?').setMaxLength(100).setRequired(true))
@@ -124,8 +132,17 @@ async function onCommand(i) {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   if (name === 'setup') {
     const r = await setup(i.guild);
+    await updateSpawnerBoard(i.guild);
     return i.editReply(`Fertig: ${r.created} Kanäle neu angelegt.` + (r.community ? '' :
       '\nDein Server ist kein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.'));
+  }
+  if (name === 'spawner') {
+    const spawner = i.options.getString('spawner');
+    const error = i.options.getSubcommand() === 'entfernen' ? removeSpawner(spawner)
+      : setSpawner(spawner, i.options.getString('kaufen'), i.options.getString('verkaufen'));
+    if (error) return i.editReply(error);
+    const posted = await updateSpawnerBoard(i.guild);
+    return i.editReply(posted ? 'Gespeichert, die Tafel ist aktualisiert.' : 'Gespeichert. Führe /setup aus, damit die Tafel erscheint.');
   }
   if (name === 'preis') {
     const item = i.options.getString('item').trim(), id = item.toLowerCase();
@@ -165,7 +182,9 @@ export async function handle(i) {
   try {
     if (i.isAutocomplete()) {
       const typed = i.options.getFocused().toLowerCase();
-      return await i.respond(priceList().filter(p => p.item.toLowerCase().includes(typed)).slice(0, 25).map(p => ({ name: p.item, value: p.item })));
+      const names = i.commandName !== 'spawner' ? priceList().map(p => p.item)
+        : [...new Set([...spawnerList().map(s => s.name), ...(i.options.getSubcommand() === 'entfernen' ? [] : KNOWN)])];
+      return await i.respond(names.filter(n => n.toLowerCase().includes(typed)).slice(0, 25).map(n => ({ name: n, value: n })));
     }
     if (i.isChatInputCommand()) return await onCommand(i);
     if (i.isButton()) return await onButton(i);
