@@ -6,7 +6,7 @@ const dir = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || './
 mkdirSync(dir, { recursive: true });
 const file = join(dir, 'data.json');
 
-export const data = { prices: {}, spawners: {}, spawnerBoard: null, vouches: {}, rulesMessage: null, roles: {}, rankBoard: null, seeded: false, pending: [], lastSuggestion: '', giveaways: {}, channels: {}, announced: {}, board: null,
+export const data = { prices: {}, spawners: {}, spawnerBoard: null, vouches: {}, rulesMessage: null, roles: {}, rankBoard: null, seeded: false, allListed: false, pending: [], lastSuggestion: '', giveaways: {}, channels: {}, announced: {}, board: null,
   ...(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) };
 
 export function save() {

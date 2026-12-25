@@ -8,7 +8,7 @@ import { market } from './market.js';
 import * as twitch from './twitch.js';
 
 const link = value => /^https:\/\//.test(value ?? '') ? value : '';
-const spawnerPrice = s => [s.buy && `Ankauf ${s.buy}`, s.sell && `Verkauf ${s.sell}`].filter(Boolean).join(' / ');
+const spawnerPrice = s => [s.buy && `Ankauf ${s.buy}`, s.sell && `Verkauf ${s.sell}`].filter(Boolean).join(' / ') || 'auf Anfrage';
 
 export const publicData = () => ({
   invite: link(process.env.DISCORD_INVITE),
