@@ -5,6 +5,7 @@ import { CLAN, TICKETS, button, embed, setup, wipe } from './setup.js';
 import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
+import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
@@ -31,6 +32,12 @@ export const commands = [
       .addUserOption(o => o.setName('spieler').setDescription('Wer?').setRequired(true))
       .addStringOption(o => o.setName('rang').setDescription('Welcher Rang?').setRequired(true).addChoices(...ROLES.filter(r => r.rank).map(r => ({ name: r.name, value: r.key })))))),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
+  new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
+    .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
+    .addIntegerOption(o => o.setName('sterne').setDescription('1 bis 5').setMinValue(1).setMaxValue(5).setRequired(true))
+    .addStringOption(o => o.setName('text').setDescription('Wie lief der Handel?').setMaxLength(200).setRequired(true)),
+  new SlashCommandBuilder().setName('bewertungen').setDescription('Zeigt die Vouches einer Person')
+    .addUserOption(o => o.setName('haendler').setDescription('Wer?').setRequired(true)),
   admin(new SlashCommandBuilder().setName('giveaway').setDescription('Startet ein Giveaway')
     .addStringOption(o => o.setName('preis').setDescription('Was wird verlost?').setMaxLength(100).setRequired(true))
     .addIntegerOption(o => o.setName('minuten').setDescription('Dauer').setMinValue(1).setMaxValue(43200).setRequired(true))
@@ -81,7 +88,7 @@ export async function endGiveaways(client) {
 }
 
 const opening = new Set();
-async function openTicket(i, key) {
+async function openTicket(i, key, details) {
   if (!TICKETS[key]) return;
   const tag = `ticket:${key}:${i.user.id}`;
   if (opening.has(tag)) return whisper(i, 'Dein Ticket wird gerade erstellt.');
@@ -101,7 +108,7 @@ async function openTicket(i, key) {
         { id: i.client.user.id, allow: access }, ...(team ? [{ id: team.id, allow: access }] : [])]
     });
     await channel.send({ content: `${i.user} ${team ?? ''}`, allowedMentions: { users: [i.user.id], roles: team ? [team.id] : [] },
-      embeds: [embed(`🎫 ${TICKETS[key][0]}`, 'Beschreibe dein Anliegen. Das Team meldet sich.')], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
+      embeds: [embed(`🎫 ${TICKETS[key][0]}`, 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
     await i.editReply(`Dein Ticket: ${channel}`);
   } finally { opening.delete(tag); }
 }
@@ -117,9 +124,11 @@ async function runSetup(i, mode) {
     const removed = mode === 'wipe' ? await wipe(i.guild) : null;
     const r = await setup(i.guild);
     await updateSpawnerBoard(i.guild);
+    const failed = await serverSettings(i.guild);
     if (Object.keys(data.prices).length) await updateBoard(i.guild);
     const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
       + (removed?.kept ? `\n${removed.kept} Kanäle ließ Discord nicht löschen.` : '')
+      + (failed.length ? `\nNicht gesetzt, bitte selbst einstellen: ${failed.join(', ')}.` : '')
       + (r.community ? '' : '\nKein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.');
     // Der Kanal mit dem Befehl kann gelöscht sein, dann kommt die Meldung per Direktnachricht.
     await i.editReply(text).catch(() => i.user.send(text).catch(() => {}));
@@ -129,13 +138,23 @@ async function runSetup(i, mode) {
 async function onButton(i) {
   const [kind, key] = i.customId.split(':');
   if (kind === 'setup') return runSetup(i, key);
-  if (kind === 'ticket') return openTicket(i, key);
+  // Das Formular muss die erste Antwort auf den Klick sein.
+  if (kind === 'ticket') return key === 'bewerbung' ? i.showModal(applicationForm()) : openTicket(i, key);
+  if (kind === 'verify') {
+    const role = findRole(i.guild, 'member');
+    if (!role) return whisper(i, 'Die Rolle fehlt, das Team muss /setup ausführen.');
+    if (i.member.roles.cache.has(role.id)) return whisper(i, 'Du bist schon freigeschaltet.');
+    await i.member.roles.add(role);
+    return whisper(i, 'Willkommen! Jetzt siehst du alle Kanäle.');
+  }
   if (kind === 'close') {
     const owner = i.channel.topic?.split(':')[2];
     const team = i.member.roles.cache.has(findRole(i.guild, 'team')?.id);
     if (!i.channel.topic?.startsWith('ticket:') || (i.user.id !== owner && !team && !i.memberPermissions.has(P.ManageChannels)))
       return whisper(i, 'Das darfst du nicht.');
-    await whisper(i, 'Ticket wird geschlossen.');
+    await whisper(i, 'Verlauf wird gespeichert...');
+    // Ohne gespeicherten Verlauf wird nichts gelöscht.
+    if (!await saveTranscript(i.channel, `<@${i.user.id}>`)) return i.editReply('Der Kanal ticket-logs fehlt, das Team muss /setup ausführen.');
     return i.channel.delete();
   }
   if (kind === 'vorschlag') {
@@ -167,6 +186,11 @@ async function onButton(i) {
 async function onCommand(i) {
   const name = i.commandName;
   if (name === 'preise') return i.reply({ embeds: [priceEmbed()], flags: MessageFlags.Ephemeral });
+  if (name === 'bewertungen') return i.reply({ embeds: [ratings(i.options.getUser('haendler'))], flags: MessageFlags.Ephemeral });
+  if (name === 'vouch') {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    return i.editReply(await vouch(i));
+  }
   if (!i.memberPermissions.has(P.ManageGuild)) return whisper(i, 'Nur für das Team mit „Server verwalten“.');
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   if (name === 'setup') {
@@ -248,6 +272,7 @@ export async function handle(i) {
     }
     if (i.isChatInputCommand()) return await onCommand(i);
     if (i.isButton()) return await onButton(i);
+    if (i.isModalSubmit() && i.customId === 'bewerbung') return await openTicket(i, 'bewerbung', applicationCard(i));
   } catch (e) {
     console.error(e);
     const content = e.code === 50013 ? 'Mir fehlen Rechte. Zieh die Bot-Rolle in den Server-Einstellungen nach oben.' : 'Das hat nicht geklappt. Details stehen im Railway-Log.';

@@ -26,7 +26,11 @@ export const LAYOUT = [
     ['ideen', '♦️', 'ideen', 'forum'],
     ['market', '⭕', 'market', 'text'],
     ['trusted', '🔺', 'trusted-market', 'text', 'trusted'],
-    ['suggestions', '🔒', 'preis-vorschläge', 'text', 'team']]],
+    ['vouches', '⭐', 'vouches', 'text', 'readonly']]],
+  ['Team', [
+    ['suggestions', '🔒', 'preis-vorschläge', 'text', 'team'],
+    ['ticketlogs', '📁', 'ticket-logs', 'text', 'team'],
+    ['serverlog', '📋', 'server-log', 'text', 'team']]],
   ['Tickets', [
     ['support', '🎴', 'ticket-support', 'text', 'readonly'],
     ['spawner', '💵', 'spawner-handel', 'text', 'readonly'],
@@ -52,7 +56,8 @@ export const TICKETS = {
 
 const RULES = ['Sei respektvoll. Keine Beleidigungen, kein Hass.', 'Kein Spam und keine Werbung.',
   'Handeln nur in den Market-Kanälen oder per Ticket.', 'Kein Scamming. Verstöße führen zum Bann.',
-  'Keine privaten Daten von anderen posten.', 'Die Anweisungen des Teams gelten.'];
+  'Keine privaten Daten von anderen posten.', 'Die Anweisungen des Teams gelten.',
+  'Das Team speichert Ticket-Verläufe, gelöschte Nachrichten, Beitritte und Rollenänderungen.'];
 
 export const button = (id, label, style = ButtonStyle.Primary) =>
   new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style));
@@ -60,16 +65,39 @@ export const embed = (title, text) => new EmbedBuilder().setColor(COLOR).setTitl
 
 export const channelName = (emoji, name, type) => type === 'voice' ? `${emoji} ${name}` : `${emoji}・${name}`;
 
-export function overwrites(guild, mode, roles) {
+// Diese Kanäle sieht man auch, bevor man die Regeln akzeptiert hat.
+const OPEN = ['regeln', 'welcome'];
+
+export function overwrites(guild, mode, roles, key) {
   const everyone = guild.roles.everyone.id;
-  const bot = { id: guild.client.user.id, allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory] };
   const writing = [P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.CreatePrivateThreads];
-  if (mode === 'readonly') return [{ id: everyone, deny: writing }, { id: roles.team.id, allow: writing }, bot];
-  if (mode === 'team') return [{ id: everyone, deny: [P.ViewChannel] }, { id: roles.team.id, allow: [P.ViewChannel, ...writing] }, bot];
-  if (mode === 'trusted') return [{ id: everyone, deny: writing }, { id: roles.trusted.id, allow: writing }, { id: roles.team.id, allow: writing }, bot];
-  if (mode === 'clan') return [{ id: everyone, deny: [P.Connect] }, { id: roles.clan.id, allow: [P.Connect] }, { id: roles.team.id, allow: [P.Connect] },
-    { id: guild.client.user.id, allow: [P.ViewChannel, P.Connect] }];
-  return [];
+  const rules = new Map();
+  const add = (id, kind, list) => {
+    const entry = rules.get(id) ?? rules.set(id, { id, allow: [], deny: [] }).get(id);
+    entry[kind].push(...list);
+  };
+  add(guild.client.user.id, 'allow', [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.AttachFiles, P.ReadMessageHistory, P.Connect]);
+  if (mode === 'team') {
+    add(everyone, 'deny', [P.ViewChannel]);
+    add(roles.team.id, 'allow', [P.ViewChannel, ...writing]);
+    return [...rules.values()];
+  }
+  if (!OPEN.includes(key)) {
+    add(everyone, 'deny', [P.ViewChannel]);
+    add(roles.member.id, 'allow', [P.ViewChannel]);
+    add(roles.team.id, 'allow', [P.ViewChannel]);
+  }
+  if (mode === 'readonly' || mode === 'trusted') {
+    add(everyone, 'deny', writing);
+    add(roles.team.id, 'allow', writing);
+  }
+  if (mode === 'trusted') add(roles.trusted.id, 'allow', writing);
+  if (mode === 'clan') {
+    add(everyone, 'deny', [P.Connect]);
+    add(roles.clan.id, 'allow', [P.Connect]);
+    add(roles.team.id, 'allow', [P.Connect]);
+  }
+  return [...rules.values()];
 }
 
 /** Löscht ALLE Kanäle und Kategorien. Rollen, Ränge und Preise bleiben. */
@@ -84,7 +112,7 @@ export async function wipe(guild) {
     catch (e) { console.warn(`Nicht gelöscht: ${channel.name}: ${e.message}`); kept++; }
   }
   // Alles, was auf gelöschte Kanäle und Nachrichten zeigt, vergessen.
-  Object.assign(data, { channels: {}, giveaways: {}, board: null, spawnerBoard: null, rankBoard: null, lastSuggestion: '' });
+  Object.assign(data, { channels: {}, giveaways: {}, board: null, spawnerBoard: null, rankBoard: null, rulesMessage: null, lastSuggestion: '' });
   save();
   return { deleted, kept };
 }
@@ -111,17 +139,29 @@ export async function setup(guild) {
       let channel = guild.channels.cache.get(data.channels[key]) ?? guild.channels.cache.find(c => c.name === full);
       if (!channel) {
         channel = await guild.channels.create({ name: full, type: types[type], parent: parent?.id,
-          permissionOverwrites: overwrites(guild, mode, roles) });
+          permissionOverwrites: overwrites(guild, mode, roles, key) });
         created++;
         made[key] = channel;
+      } else {
+        // Auch vorhandene Kanäle bekommen die aktuellen Rechte.
+        await channel.permissionOverwrites?.set(overwrites(guild, mode, roles, key)).catch(e => console.warn(`Rechte ${full}: ${e.message}`));
       }
       data.channels[key] = channel.id;
       save();
     }
   }
   // Startnachrichten nur in neu angelegte Kanäle.
-  if (made.regeln) await made.regeln.send({ embeds: [embed('📜 Regeln', RULES.map((r, i) => `**${i + 1}.** ${r}`).join('\n'))] });
-  if (made.welcome) await made.welcome.send({ embeds: [embed(`Willkommen bei ${CLAN}!`, 'Lies zuerst die Regeln und schau dich um.')] });
+  // Regeln samt Knopf werden bei jedem /setup aktualisiert.
+  const rulesChannel = guild.channels.cache.get(data.channels.regeln);
+  if (rulesChannel) {
+    const card = { embeds: [embed('📜 Regeln', RULES.map((r, i) => `**${i + 1}.** ${r}`).join('\n\n'))],
+      components: [button('verify', '✅ Regeln akzeptieren', ButtonStyle.Success)] };
+    const old = data.rulesMessage && await rulesChannel.messages.fetch(data.rulesMessage).catch(() => null);
+    if (old) await old.edit(card);
+    else { data.rulesMessage = (await rulesChannel.send(card)).id; save(); }
+  }
+  if (made.welcome) await made.welcome.send({ embeds: [embed(`Willkommen bei ${CLAN}!`, 'Lies die Regeln und klick dort auf „Regeln akzeptieren“, dann siehst du alle Kanäle.')] });
+  if (made.vouches) await made.vouches.send({ embeds: [embed('⭐ Vouches', 'Nach einem Handel: `/vouch` und den Händler bewerten. Mit `/bewertungen` prüfst du jemanden vor dem Handel.')] });
   if (made.twitch) await made.twitch.send({ embeds: [embed('🔴 Live-Meldungen', 'Klick den Knopf, um bei jedem Stream gepingt zu werden.')], components: [button('liveping', 'Live-Ping an/aus')] });
   for (const [key, [title, text]] of Object.entries(TICKETS)) {
     if (made[key] && !key.startsWith('spawner')) await made[key].send({ embeds: [embed(`🎫 ${title}`, text)], components: [button(`ticket:${key}`, 'Ticket öffnen')] });

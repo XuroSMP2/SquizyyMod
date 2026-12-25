@@ -3,7 +3,7 @@
 ## 1. Bot anlegen
 1. https://discord.com/developers/applications → **New Application**.
 2. Unter **Bot**: **Reset Token** und kopieren. Niemals auf GitHub hochladen.
-3. Dort **Server Members Intent** einschalten (für Willkommensnachrichten).
+3. Dort **Server Members Intent** und **Message Content Intent** einschalten (Willkommen, Logs, Ticket-Protokolle).
 4. Unter **OAuth2 → URL Generator**: `bot` und `applications.commands` wählen, als Bot-Recht **Administrator**, Link öffnen und den Bot einladen.
    (Wer weniger Rechte geben will: Kanäle verwalten, Rollen verwalten, Nachrichten senden, Links einbetten, Verlauf lesen, Verbinden, Threads erstellen.)
 
@@ -41,4 +41,4 @@ Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auk
 ## 4. Befehle
 `/setup` fragt nach: **Alles löschen und neu** entfernt alle Kanäle samt Nachrichten, **Nur Fehlendes ergänzen** lässt alles stehen.
 
-`/setup`, `/rang geben`, `/rang entfernen`, `/spawner setzen`, `/spawner entfernen`, `/spawner vorschlag`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
+`/setup`, `/vouch`, `/bewertungen`, `/rang geben`, `/rang entfernen`, `/spawner setzen`, `/spawner entfernen`, `/spawner vorschlag`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`

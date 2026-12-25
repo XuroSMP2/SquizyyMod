@@ -1,4 +1,5 @@
-import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { watch } from './extras.js';
 import { commands, endGiveaways, handle } from './bot.js';
 import { embed } from './setup.js';
 import { data } from './store.js';
@@ -14,8 +15,14 @@ if (!DISCORD_TOKEN || !GUILD_ID) {
 }
 startApi(PORT);
 
-async function start(welcome) {
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, ...(welcome ? [GatewayIntentBits.GuildMembers] : [])] });
+// Privilegierte Intents müssen im Developer Portal an sein. Fehlt einer, läuft der Bot mit weniger weiter.
+async function start(members = true, content = true) {
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages,
+      ...(members ? [GatewayIntentBits.GuildMembers] : []), ...(content ? [GatewayIntentBits.MessageContent] : [])],
+    partials: [Partials.GuildMember]
+  });
+  watch(client, Events);
   client.on(Events.InteractionCreate, handle);
   client.on(Events.Error, console.error);
   client.on(Events.GuildMemberAdd, member => {
@@ -28,6 +35,8 @@ async function start(welcome) {
     const guild = await client.guilds.fetch(GUILD_ID);
     await guild.commands.set(commands);
     await guild.channels.fetch();
+    // Mitglieder zwischenspeichern, damit das Log Rollenänderungen erkennt.
+    if (members) await guild.members.fetch().catch(e => console.warn(e.message));
     console.log(`Online als ${client.user.tag} auf ${guild.name}`);
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
     seedSpawners();
@@ -40,11 +49,15 @@ async function start(welcome) {
     await client.login(DISCORD_TOKEN);
   } catch (e) {
     await client.destroy();
-    if (!welcome || !/disallowed intents/i.test(e.message)) throw e;
-    console.warn('„Server Members Intent“ ist im Discord Developer Portal aus: keine Willkommensnachrichten.');
-    await start(false);
+    if (!/disallowed intents/i.test(e.message) || (!members && !content)) throw e;
+    if (content) {
+      console.warn('„Message Content Intent“ ist aus: Ticket-Protokolle und Server-Log ohne Nachrichtentext.');
+      return start(members, false);
+    }
+    console.warn('„Server Members Intent“ ist aus: keine Willkommensnachrichten und kein Mitglieder-Log.');
+    return start(false, true);
   }
 }
 
 // Die Meldung zu fehlenden Intents kommt auch als Verbindungsabbruch.
-start(true).catch(e => { console.error(e.message); process.exit(1); });
+start().catch(e => { console.error(e.message); process.exit(1); });
