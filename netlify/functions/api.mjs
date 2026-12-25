@@ -1,17 +1,8 @@
 import { getStore } from '@netlify/blobs';
 import { randomBytes } from 'node:crypto';
-import { clean, check, softenCaps } from '../lib/automod.mjs';
+import { clanOf, sendChat, addFriend, removeFriend } from '../lib/social.mjs';
 
 export const config = { path: '/api', rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip', 'domain'] } };
-const STATS = 'https://raw.githubusercontent.com/GamerYTOG/nexosmp-stats/main/stats.json';
-let clans = [], clansAt = 0;
-
-async function clanOf(me) {
-  if (Date.now() - clansAt > 60_000) {
-    try { clans = (await (await fetch(STATS)).json()).clanlist; clansAt = Date.now(); } catch {}
-  }
-  return clans.find(c => c.members.some(x => x.name.toLowerCase() === me))?.name;
-}
 const reply = (o, status = 200) => Response.json(o, { status });
 const random = () => randomBytes(20).toString('hex');
 
@@ -59,50 +50,11 @@ export default async req => {
   }
 
   if (m.t === 'chat') {
-    const text = clean(m.text);
-    const clan = m.ch === 'clan' ? await clanOf(me) : null;
-    if (m.ch === 'clan' && !clan) return reply({ info: 'Du bist in keinem Clan.' });
-    if (!text) return reply({});
-    const mute = await get(`mute/${me}`);
-    if (mute && mute.until > now) return reply({ info: `Du bist noch ${Math.ceil((mute.until - now) / 60000)} Min. stummgeschaltet.` });
-
-    const state = (await get(`chat/${me}`)) ?? { times: [], strikes: [], last: '', at: 0 };
-    if (now - state.at < 1000) return reply({ info: 'Nicht so schnell.' });
-    state.times = state.times.filter(t => now - t < 15_000);
-    if (state.last === text.toLowerCase() && now - state.at < 30_000) return reply({ info: 'Bitte nicht wiederholen.' });
-    const reason = state.times.length >= 5 ? 'Spam ist nicht erlaubt.' : check(text, (await get('badwords')) ?? []);
-    state.times.push(now);
-    state.at = now;
-    state.last = text.toLowerCase();
-    // Verlauf für die Admin-Seite, 24 Stunden lang.
-    await db.setJSON(`log/${now}-${random().slice(0, 6)}`, { at: now, from: name, text, clan, blocked: reason });
-    const expired = (await keys('log/')).filter(k => Number(k.slice(4, 17)) < now - 86_400_000);
-    await Promise.all(expired.map(k => db.delete(k)));
-    if (reason) {
-      // 3 Verstöße in 10 Minuten = 10 Minuten stumm.
-      state.strikes = [...state.strikes.filter(t => now - t < 600_000), now];
-      const muted = state.strikes.length >= 3;
-      if (muted) { await db.setJSON(`mute/${me}`, { until: now + 600_000 }); state.strikes = []; }
-      await db.setJSON(`chat/${me}`, state);
-      return reply({ info: `AutoMod: ${reason}${muted ? ' Du bist 10 Minuten stumm.' : ''}` });
-    }
-    await db.setJSON(`chat/${me}`, state);
-    await db.setJSON(`msg/${now}-${random().slice(0, 6)}`, { from: name, text: softenCaps(text), clan });
-    const old = (await keys('msg/')).filter(k => Number(k.slice(4, 17)) < now - 120_000);
-    await Promise.all(old.map(k => db.delete(k)));
-    return reply({});
+    const info = await sendChat(db, name, m.ch, m.text);
+    return reply(info ? { info } : {});
   }
-  // Jede Richtung ist ein eigener Eintrag: friend/a/b heißt "a will mit b befreundet sein".
-  if (m.t === 'add' && valid) {
-    if (!(await get(`online/${other}`))) return reply({ info: 'Spieler hat den Mod noch nie benutzt.' });
-    await db.setJSON(`friend/${me}/${other}`, {});
-    return reply({ info: 'Gespeichert.' });
-  }
-  if (m.t === 'remove' && valid) {
-    await db.delete(`friend/${me}/${other}`);
-    await db.delete(`friend/${other}/${me}`);
-    return reply({ info: 'Entfernt.' });
-  }
+  if (m.t === 'add' && valid) return reply({ info: await addFriend(db, me, other) });
+  if (m.t === 'remove' && valid) return reply({ info: await removeFriend(db, me, other) });
 
   // poll
   await db.setJSON(`online/${me}`, { at: now });

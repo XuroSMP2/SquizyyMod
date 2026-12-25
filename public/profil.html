@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="de">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mein Profil – SquizyyMod</title>
+<title>Chat – SquizyyMod</title>
 <link rel="stylesheet" href="style.css">
-<nav><a class="brand" href="/">SquizyyMod</a><a href="/">Start</a><a href="meta.html">Meta</a><a href="profil.html" aria-current="page">Profil</a><a href="admin.html">Team</a></nav>
+<nav><a class="brand" href="/">SquizyyMod</a><a href="/">Start</a><a href="meta.html">Meta</a><a href="profil.html" aria-current="page">Chat</a><a href="admin.html">Team</a></nav>
 <main>
-  <h1>Mein Profil</h1>
+  <h1>Chat</h1>
   <form id="login">
     <section>
       <h2>Login</h2>
@@ -14,57 +14,99 @@
         <input id="code" type="password" placeholder="Code aus dem Mod" maxlength="8" autocomplete="current-password" required>
         <button>Einloggen</button>
       </div>
-      <p>Den Code findest du im Spiel: M drücken → „Profil“.</p>
+      <p class="muted">Den Code findest du im Spiel: M drücken, dann „Profil“.</p>
     </section>
   </form>
   <p id="msg" role="status"></p>
   <div id="panel" hidden>
-    <div class="row"><button id="logout">Ausloggen</button></div>
-    <section><h2 id="who"></h2><p id="info"></p></section>
-    <section><h2>Freunde</h2><table id="friends"></table></section>
-    <section><h2>Offene Freundschaftsanfragen</h2><table id="requests"></table></section>
-    <section><h2>Deine Nachrichten der letzten 24 Stunden</h2><table id="messages"></table></section>
+    <div class="row"><span id="who"></span><button id="logout">Ausloggen</button></div>
+    <section>
+      <div class="row"><button type="button" class="tab" data-ch="global">Alle</button><button type="button" class="tab" data-ch="clan" id="clanTab">Clan</button></div>
+      <ol id="chat" aria-live="polite"></ol>
+      <form class="row" id="send"><input id="text" placeholder="Nachricht..." maxlength="200" autocomplete="off" required><button>Senden</button></form>
+      <p id="hint" class="warn" role="status"></p>
+    </section>
+    <section><h2>Freunde</h2>
+      <form class="row" id="add"><input id="other" placeholder="Spielername" maxlength="16" required><button>Hinzufügen</button></form>
+      <table id="friends"></table></section>
   </div>
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  let login = null;
+  let login = null, ch = 'global', since = 0, busy = false, messages = new Map();
   try { login = JSON.parse(sessionStorage.getItem('profile')); } catch {}
-  const time = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  function fill(id, head, rows) {
-    $(id).replaceChildren(...[head, ...(rows.length ? rows : [['Nichts vorhanden']])].map((row, i) => {
-      const tr = document.createElement('tr');
-      tr.append(...row.map(v => Object.assign(document.createElement(i ? 'td' : 'th'), { textContent: v })));
-      return tr;
-    }));
+  const time = t => new Date(t).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const el = (tag, className, ...children) => {
+    const e = Object.assign(document.createElement(tag), { className });
+    e.append(...children);
+    return e;
+  };
+
+  async function post(body) {
+    const current = login;
+    const r = await fetch('/profile', { method: 'POST', body: JSON.stringify({ ...current, ...body }) });
+    const d = await r.json().catch(() => ({}));
+    if (current !== login) throw new Error('');
+    if (r.status === 401) logout();
+    if (!r.ok) throw new Error(d.error ?? 'Fehler, bitte kurz warten und erneut versuchen.');
+    return d;
   }
   function logout() {
     login = null;
+    since = 0;
+    messages = new Map();
     sessionStorage.removeItem('profile');
-    document.querySelectorAll('table').forEach(t => t.replaceChildren());
+    $('chat').replaceChildren();
+    $('friends').replaceChildren();
     $('login').hidden = false;
     $('panel').hidden = true;
   }
+  function renderChat() {
+    const box = $('chat');
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    const list = [...messages.values()].filter(x => Boolean(x.clan) === (ch === 'clan')).sort((a, b) => a.at - b.at);
+    box.replaceChildren(...(list.length ? list.map(x => el('li', '', el('time', '', time(x.at)), el('b', '', x.from),
+      ...(x.rank ? [el('span', 'rank', x.rank.toUpperCase())] : []), el('span', 'text', x.text)))
+      : [el('li', 'empty', 'Noch keine Nachrichten.')]));
+    if (atEnd) box.scrollTop = box.scrollHeight;
+    document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-pressed', t.dataset.ch === ch));
+  }
+  function row(name, status, ...actions) {
+    return el('tr', '', el('td', '', name), el('td', '', status), el('td', '', ...actions));
+  }
+  const button = (text, action, other) => Object.assign(el('button', '', text), { type: 'button', onclick: () => run({ action, other }, $('msg')) });
   async function load() {
-    if (!login) return;
-    const current = login;
+    if (!login || busy) return;
+    busy = true;
     try {
-      const r = await fetch('/profile', { method: 'POST', body: JSON.stringify(current) });
-      const d = await r.json().catch(() => ({}));
-      if (current !== login) return;
-      if (r.status === 401) logout();
-      if (!r.ok) throw new Error(d.error ?? 'Fehler, bitte kurz warten und erneut versuchen.');
-      sessionStorage.setItem('profile', JSON.stringify(current));
+      const d = await post({ since });
+      sessionStorage.setItem('profile', JSON.stringify(login));
       $('login').hidden = true;
       $('panel').hidden = false;
       $('msg').textContent = '';
-      $('who').textContent = d.name + (d.rank ? ' [' + d.rank.toUpperCase() + ']' : '');
-      $('info').textContent = (d.online ? '🟢 online' : d.lastSeen ? 'Zuletzt online: ' + time(d.lastSeen) : 'Noch nicht online gewesen')
-        + (d.mutedUntil ? ' · Stumm bis ' + time(d.mutedUntil) : '');
-      fill('friends', ['Name', 'Status'], d.friends.map(f => [f.name, f.online ? '🟢 online' : 'offline']));
-      fill('requests', ['Von'], d.requests.map(n => [n]));
-      fill('messages', ['Zeit', 'Chat', 'Nachricht'], d.messages.map(x => [time(x.at), x.clan ?? 'Alle', x.blocked ? `⛔ ${x.text} (${x.blocked})` : x.text]));
-    } catch (e) { $('msg').textContent = e.message; }
+      $('who').textContent = 'Eingeloggt als ' + d.name + (d.rank ? ' [' + d.rank.toUpperCase() + ']' : '') + (d.mutedUntil ? ', stumm bis ' + time(d.mutedUntil) : '');
+      since = d.now;
+      d.messages.forEach(x => messages.set(x.id, x));
+      while (messages.size > 200) messages.delete(messages.keys().next().value);
+      $('clanTab').textContent = d.clan ? 'Clan ' + d.clan : 'Clan';
+      $('clanTab').hidden = !d.clan;
+      if (!d.clan) ch = 'global';
+      renderChat();
+      const rows = [
+        ...d.requests.map(n => row(n, 'möchte dein Freund sein', button('Annehmen', 'add', n), ' ', button('Ablehnen', 'remove', n))),
+        ...d.friends.map(f => row(f.name, f.online ? '🟢 online' : 'offline', button('Entfernen', 'remove', f.name))),
+        ...d.sent.map(n => row(n, 'Anfrage gesendet', button('Zurückziehen', 'remove', n)))];
+      $('friends').replaceChildren(...(rows.length ? rows : [el('tr', '', el('td', '', 'Noch keine Freunde.'))]));
+    } catch (e) { if (e.message) $('msg').textContent = e.message; }
+    finally { busy = false; }
+  }
+  async function run(body, out) {
+    try {
+      const d = await post(body);
+      out.textContent = d.info ?? '';
+      await load();
+      return !d.info;
+    } catch (e) { if (e.message) out.textContent = e.message; return false; }
   }
   $('login').onsubmit = e => {
     e.preventDefault();
@@ -73,8 +115,18 @@
     $('msg').textContent = 'Lade...';
     load();
   };
+  $('send').onsubmit = async e => {
+    e.preventDefault();
+    const text = $('text').value, send = e.submitter ?? $('send').querySelector('button');
+    send.disabled = true;
+    if (await run({ action: 'chat', ch, text }, $('hint'))) $('text').value = '';
+    send.disabled = false;
+  };
+  $('add').onsubmit = e => { e.preventDefault(); run({ action: 'add', other: $('other').value }, $('msg')); $('other').value = ''; };
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => { ch = t.dataset.ch; renderChat(); $('chat').scrollTop = $('chat').scrollHeight; });
   $('logout').onclick = () => { logout(); $('msg').textContent = 'Ausgeloggt.'; };
-  setInterval(() => { if (!document.hidden && !$('panel').hidden) load(); }, 30000);
+  // Alle 5 Sekunden, nur wenn die Seite sichtbar ist (spart Netlify-Credits).
+  setInterval(() => { if (!document.hidden && !$('panel').hidden) load(); }, 5000);
   load();
 </script>
 </html>
