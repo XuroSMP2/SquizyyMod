@@ -1,0 +1,177 @@
+// Befehle, Knöpfe, Giveaways, Preise.
+import { ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
+import { data, save } from './store.js';
+import { CLAN, TICKETS, button, embed, setup } from './setup.js';
+
+const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
+export const commands = [
+  admin(new SlashCommandBuilder().setName('setup').setDescription('Baut Kanäle, Rollen und Tickets auf')),
+  admin(new SlashCommandBuilder().setName('preis').setDescription('Marktpreise, die auch die Mod zeigt')
+    .addSubcommand(s => s.setName('setzen').setDescription('Preis setzen oder ändern')
+      .addStringOption(o => o.setName('item').setDescription('z. B. Elytra').setMaxLength(40).setRequired(true))
+      .addStringOption(o => o.setName('preis').setDescription('z. B. 250k').setMaxLength(20).setRequired(true)))
+    .addSubcommand(s => s.setName('entfernen').setDescription('Preis löschen')
+      .addStringOption(o => o.setName('item').setDescription('Item').setRequired(true).setAutocomplete(true)))),
+  new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
+  admin(new SlashCommandBuilder().setName('giveaway').setDescription('Startet ein Giveaway')
+    .addStringOption(o => o.setName('preis').setDescription('Was wird verlost?').setMaxLength(100).setRequired(true))
+    .addIntegerOption(o => o.setName('minuten').setDescription('Dauer').setMinValue(1).setMaxValue(43200).setRequired(true))
+    .addIntegerOption(o => o.setName('gewinner').setDescription('Anzahl').setMinValue(1).setMaxValue(20))),
+  ...[['ankuendigung', 'Ankündigung'], ['changelog', 'Changelog-Eintrag'], ['tiktok', 'TikTok-Meldung']].map(([name, label]) =>
+    admin(new SlashCommandBuilder().setName(name).setDescription(`${label} posten`)
+      .addStringOption(o => o.setName('text').setDescription('Text oder Link').setMaxLength(2000).setRequired(true))))
+].map(c => c.toJSON());
+
+const whisper = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral });
+
+export const priceList = () => Object.values(data.prices).sort((a, b) => a.item.localeCompare(b.item));
+const priceEmbed = () => embed('💰 Marktpreise',
+  priceList().map(p => `**${p.item}**: ${p.price}`).join('\n') || 'Noch keine Preise eingetragen.').setTimestamp();
+
+// Eine Preistafel im Market-Kanal, die bei jeder Änderung aktualisiert wird.
+async function updateBoard(guild) {
+  const channel = guild.channels.cache.get(data.channels.market);
+  if (!channel) return;
+  const old = data.board && await channel.messages.fetch(data.board).catch(() => null);
+  if (old) return old.edit({ embeds: [priceEmbed()] });
+  data.board = (await channel.send({ embeds: [priceEmbed()] })).id;
+  save();
+}
+
+export function pick(entries, count) {
+  const pool = [...entries], winners = [];
+  while (pool.length && winners.length < count) winners.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return winners;
+}
+
+const giveawayText = g => `**${g.prize}**\nGewinner: ${g.winners} · Teilnehmer: ${g.entries.length}\nEndet <t:${Math.floor(g.ends / 1000)}:R>`;
+
+export async function endGiveaways(client) {
+  for (const [id, g] of Object.entries(data.giveaways)) {
+    if (g.ends > Date.now()) continue;
+    delete data.giveaways[id];
+    save();
+    const channel = await client.channels.fetch(g.channel).catch(() => null);
+    if (!channel) continue;
+    const winners = pick(g.entries, g.winners);
+    const message = await channel.messages.fetch(id).catch(() => null);
+    await message?.edit({ embeds: [embed('🎁 Giveaway beendet', `**${g.prize}**\nTeilnehmer: ${g.entries.length}`)], components: [] });
+    await channel.send({ content: winners.length
+      ? `🎉 Glückwunsch ${winners.map(w => `<@${w}>`).join(', ')}! Du gewinnst **${g.prize}**.`
+      : `Niemand hat bei **${g.prize}** mitgemacht.`, allowedMentions: { users: winners } });
+  }
+}
+
+const opening = new Set();
+async function openTicket(i, key) {
+  if (!TICKETS[key]) return;
+  const tag = `ticket:${key}:${i.user.id}`;
+  if (opening.has(tag)) return whisper(i, 'Dein Ticket wird gerade erstellt.');
+  opening.add(tag);
+  try {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const all = await i.guild.channels.fetch();
+    const existing = all.find(c => c?.topic === tag);
+    if (existing) return await i.editReply(`Du hast schon ein Ticket: ${existing}`);
+    const parent = all.find(c => c?.type === ChannelType.GuildCategory && c.name === 'Offene Tickets')
+      ?? await i.guild.channels.create({ name: 'Offene Tickets', type: ChannelType.GuildCategory });
+    const team = i.guild.roles.cache.find(r => r.name === 'Team');
+    const access = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory];
+    const channel = await i.guild.channels.create({
+      name: `${key}-${i.user.username}`.slice(0, 90), type: ChannelType.GuildText, parent: parent.id, topic: tag,
+      permissionOverwrites: [{ id: i.guild.roles.everyone.id, deny: [P.ViewChannel] }, { id: i.user.id, allow: access },
+        { id: i.client.user.id, allow: access }, ...(team ? [{ id: team.id, allow: access }] : [])]
+    });
+    await channel.send({ content: `${i.user} ${team ?? ''}`, allowedMentions: { users: [i.user.id], roles: team ? [team.id] : [] },
+      embeds: [embed(`🎫 ${TICKETS[key][0]}`, 'Beschreibe dein Anliegen. Das Team meldet sich.')], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
+    await i.editReply(`Dein Ticket: ${channel}`);
+  } finally { opening.delete(tag); }
+}
+
+async function onButton(i) {
+  const [kind, key] = i.customId.split(':');
+  if (kind === 'ticket') return openTicket(i, key);
+  if (kind === 'close') {
+    const owner = i.channel.topic?.split(':')[2];
+    const team = i.member.roles.cache.some(r => r.name === 'Team');
+    if (!i.channel.topic?.startsWith('ticket:') || (i.user.id !== owner && !team && !i.memberPermissions.has(P.ManageChannels)))
+      return whisper(i, 'Das darfst du nicht.');
+    await whisper(i, 'Ticket wird geschlossen.');
+    return i.channel.delete();
+  }
+  if (kind === 'liveping') {
+    const role = i.guild.roles.cache.find(r => r.name === 'Live Ping');
+    if (!role) return whisper(i, 'Die Rolle fehlt, bitte /setup ausführen.');
+    const has = i.member.roles.cache.has(role.id);
+    await (has ? i.member.roles.remove(role) : i.member.roles.add(role));
+    return whisper(i, has ? 'Live-Ping ist aus.' : 'Live-Ping ist an.');
+  }
+  if (kind === 'gw') {
+    const g = data.giveaways[i.message.id];
+    if (!g || g.ends <= Date.now()) return whisper(i, 'Dieses Giveaway ist vorbei.');
+    const joined = g.entries.includes(i.user.id);
+    g.entries = joined ? g.entries.filter(e => e !== i.user.id) : [...g.entries, i.user.id];
+    save();
+    await i.update({ embeds: [embed('🎁 Giveaway', giveawayText(g))] });
+    return i.followUp({ content: joined ? 'Du bist raus.' : 'Du bist dabei!', flags: MessageFlags.Ephemeral });
+  }
+}
+
+async function onCommand(i) {
+  const name = i.commandName;
+  if (name === 'preise') return i.reply({ embeds: [priceEmbed()], flags: MessageFlags.Ephemeral });
+  if (!i.memberPermissions.has(P.ManageGuild)) return whisper(i, 'Nur für das Team mit „Server verwalten“.');
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (name === 'setup') {
+    const r = await setup(i.guild);
+    return i.editReply(`Fertig: ${r.created} Kanäle neu angelegt.` + (r.community ? '' :
+      '\nDein Server ist kein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.'));
+  }
+  if (name === 'preis') {
+    const item = i.options.getString('item').trim(), id = item.toLowerCase();
+    if (i.options.getSubcommand() === 'entfernen') {
+      if (!data.prices[id]) return i.editReply('Dieses Item hat keinen Preis.');
+      delete data.prices[id];
+    } else {
+      if (!data.prices[id] && priceList().length >= 60) return i.editReply('Mehr als 60 Preise passen nicht auf die Tafel.');
+      data.prices[id] = { item, price: i.options.getString('preis').trim() };
+    }
+    save();
+    await updateBoard(i.guild);
+    return i.editReply('Gespeichert. Die Mod zeigt es beim nächsten Laden.');
+  }
+  const key = name === 'giveaway' ? 'giveaways' : name;
+  const channel = i.guild.channels.cache.get(data.channels[key]);
+  if (!channel) return i.editReply('Der Kanal fehlt. Führe zuerst /setup aus.');
+  if (name === 'giveaway') {
+    const minutes = i.options.getInteger('minuten');
+    const g = { prize: i.options.getString('preis'), winners: i.options.getInteger('gewinner') ?? 1,
+      ends: Date.now() + minutes * 60_000, entries: [], channel: channel.id };
+    const message = await channel.send({ embeds: [embed('🎁 Giveaway', giveawayText(g))], components: [button('gw:join', 'Mitmachen / Raus')] });
+    data.giveaways[message.id] = g;
+    save();
+  } else {
+    const text = i.options.getString('text');
+    // Links als normalen Text senden, damit Discord eine Vorschau zeigt.
+    await channel.send(name === 'tiktok' ? { content: text, allowedMentions: { parse: [] } }
+      : { embeds: [embed(name === 'changelog' ? '📍 Changelog' : `🚩 ${CLAN} Ankündigung`, text).setTimestamp()] });
+  }
+  return i.editReply(`Gepostet in ${channel}.`);
+}
+
+export async function handle(i) {
+  // Nur der eigene Server, sonst könnte ein fremder Server die Preise ändern.
+  if (i.guildId !== process.env.GUILD_ID) return;
+  try {
+    if (i.isAutocomplete()) {
+      const typed = i.options.getFocused().toLowerCase();
+      return await i.respond(priceList().filter(p => p.item.toLowerCase().includes(typed)).slice(0, 25).map(p => ({ name: p.item, value: p.item })));
+    }
+    if (i.isChatInputCommand()) return await onCommand(i);
+    if (i.isButton()) return await onButton(i);
+  } catch (e) {
+    console.error(e);
+    const content = e.code === 50013 ? 'Mir fehlen Rechte. Zieh die Bot-Rolle in den Server-Einstellungen nach oben.' : 'Das hat nicht geklappt. Details stehen im Railway-Log.';
+    if (i.isRepliable()) await (i.deferred || i.replied ? i.editReply(content) : whisper(i, content)).catch(() => {});
+  }
+}

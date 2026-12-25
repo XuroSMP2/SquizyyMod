@@ -4,6 +4,7 @@ import com.google.gson.*;
 import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -14,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen", "Profil"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
@@ -22,7 +23,7 @@ public class MenuScreen extends Screen {
     private static String draftItem = "", draftMin = "", draftTime = "120";
     private boolean wasAuction, showCode;
     private record Btn(int x, int y, int w, String label, boolean selected, Runnable action) {
-        boolean hit(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + 19; }
+        boolean hit(double mx, double my, int height) { return mx >= x && mx < x + w && my >= y && my < y + height; }
     }
     private final List<Btn> buttons = new ArrayList<>();
     private final List<EditBox> boxes = new ArrayList<>();
@@ -30,9 +31,11 @@ public class MenuScreen extends Screen {
     private final long opened = System.currentTimeMillis();
     private float marker = -1;
     private long nextCode;
+    private int step, community;
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
-        new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG)};
+        new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
+        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX)};
 
     static boolean chatTab() { return tab >= 4 && tab <= 6; }
 
@@ -63,9 +66,10 @@ public class MenuScreen extends Screen {
         top = (height - h) / 2;
         cx = left + 102;
         cw = w - 112;
+        step = Math.min(17, (h - 32) / TABS.length);
         for (int i = 0; i < TABS.length; i++) {
             int t = i;
-            buttons.add(new Btn(left + 6, top + 30 + i * 17, 84, TABS[i], tab == i,
+            buttons.add(new Btn(left + 6, top + 30 + i * step, 84, TABS[i], tab == i,
                 () -> { tab = t; scroll = 0; detail = null; rebuildWidgets(); }));
         }
         int y = top + h - 26;
@@ -169,6 +173,24 @@ public class MenuScreen extends Screen {
                 });
                 button("Neuer Code", cx + 2 * third + 8, y, third, () -> Net.loadCode(true));
             }
+            case 12 -> {
+                Community.refresh();
+                community = Community.version;
+                int half = (cw - 4) / 2;
+                button("Discord beitreten", cx, y, half, () -> openLink("invite"));
+                button("Link kopieren", cx + half + 4, y, half, () -> {
+                    if (!Community.link("invite").isEmpty()) minecraft.keyboardHandler.setClipboard(Community.link("invite"));
+                });
+            }
+            case 13 -> {
+                Community.refresh();
+                community = Community.version;
+                String[][] media = {{"Twitch", "twitch"}, {"TikTok", "tiktok"}, {"YouTube", "youtube"}};
+                for (int i = 0; i < media.length; i++) {
+                    String key = media[i][1];
+                    if (!Community.link(key).isEmpty()) button("Öffnen", cx + cw - 66, top + 39 + i * 28, 60, () -> openLink(key));
+                }
+            }
             default -> {
                 String[][] keys = {{"HUD", "hud"}, {"Koordinaten", "coords"}, {"Tooltip-Preise", "tooltip"}, {"Killstreak", "streak"},
                     {"Totems", "totem"}, {"FPS", "fps"}, {"Ping", "ping"}, {"CPS", "cps"}, {"Spielzeit", "playtime"}, {"Rechner", "calc"}};
@@ -194,6 +216,15 @@ public class MenuScreen extends Screen {
 
     @Override public void tick() {
         if (tab == 2 && wasAuction != Events.auction) rebuildWidgets();
+        if (tab == 12 || tab == 13) {
+            Community.refresh();
+            if (community != Community.version) rebuildWidgets();
+        }
+    }
+
+    private void openLink(String key) {
+        // Minecraft fragt vor dem Öffnen nach.
+        if (!Community.link(key).isEmpty()) ConfirmLinkScreen.confirmLinkNow(this, Community.link(key));
     }
 
     private void friend(String action) {
@@ -207,8 +238,9 @@ public class MenuScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        for (Btn b : buttons) {
-            if (b.hit(event.x(), event.y())) { b.action().run(); return true; }
+        for (int i = 0; i < buttons.size(); i++) {
+            Btn b = buttons.get(i);
+            if (b.hit(event.x(), event.y(), i < TABS.length ? step : 19)) { b.action().run(); return true; }
         }
         // Klick auf eine Preiszeile öffnet die Details.
         if (tab == 1 && detail == null && event.x() >= cx && event.x() < cx + cw && event.y() >= top + 46) {
@@ -361,6 +393,43 @@ public class MenuScreen extends Screen {
         g.drawString(font, "§cGib den Code niemandem weiter!", cx, top + 164, WHITE);
     }
 
+    private void discord(GuiGraphics g) {
+        Ui.card(g, cx, top + 34, cw, 34);
+        g.drawString(font, "UNSER DISCORD", cx + 9, top + 40, GRAY);
+        String invite = Community.link("invite");
+        g.drawString(font, font.plainSubstrByWidth(invite.isEmpty() ? "§7noch kein Link" : invite, cw - 18), cx + 9, top + 54, WHITE);
+        g.drawString(font, "MARKTPREISE AUS DEM DISCORD", cx, top + 76, GRAY);
+        List<String> list = Community.prices();
+        if (list.isEmpty()) {
+            g.drawString(font, font.plainSubstrByWidth(Community.status.isEmpty() ? "Noch keine Preise eingetragen." : Community.status, cw), cx, top + 92, WHITE);
+            return;
+        }
+        int rows = Math.max(1, (h - 34 - 88) / 14);
+        scroll = Math.min(scroll, Math.max(0, list.size() - rows));
+        for (int i = 0; i < rows && scroll + i < list.size(); i++) {
+            int y = top + 88 + i * 14;
+            Ui.round(g, cx, y, cw - 6, 13, (scroll + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724);
+            g.drawString(font, font.plainSubstrByWidth(list.get(scroll + i), cw - 16), cx + 5, y + 3, WHITE);
+        }
+        scrollbar(g, top + 88, rows * 14, list.size(), rows, scroll);
+    }
+
+    private void media(GuiGraphics g) {
+        String[][] media = {{"TWITCH", "twitch"}, {"TIKTOK", "tiktok"}, {"YOUTUBE", "youtube"}};
+        for (int i = 0; i < media.length; i++) {
+            int y = top + 34 + i * 28;
+            Ui.card(g, cx, y, cw, 26);
+            String url = Community.link(media[i][1]).replace("https://", "");
+            g.drawString(font, media[i][0], cx + 9, y + 4, GRAY);
+            g.drawString(font, font.plainSubstrByWidth(url.isEmpty() ? "§7noch kein Link" : url, cw - 82), cx + 9, y + 15, WHITE);
+        }
+        List<String> live = Community.live();
+        if (live.isEmpty()) {
+            g.drawString(font, font.plainSubstrByWidth(Community.status.isEmpty() ? "§7Gerade ist niemand live." : Community.status, cw), cx, top + 124, WHITE);
+        }
+        for (int i = 0; i < live.size() && i < 6; i++) g.drawString(font, font.plainSubstrByWidth(live.get(i), cw), cx, top + 124 + i * 14, WHITE);
+    }
+
     private void scrollbar(GuiGraphics g, int y, int height, int total, int rows, int pos) {
         if (total <= rows) return;
         int size = Math.max(12, height * rows / total);
@@ -391,17 +460,22 @@ public class MenuScreen extends Screen {
         Ui.round(g, left + w - 64, top + 6, 56, 15, Net.online ? 0xFF123A25 : 0xFF3A1620);
         g.drawCenteredString(font, Net.online ? "§a● Online" : "§c● Offline", left + w - 36, top + 10, WHITE);
         // Markierung gleitet zum aktiven Reiter.
-        float target = top + 30 + tab * 17;
+        float target = top + 30 + tab * step;
         marker = marker < 0 ? target : marker + (target - marker) * Math.min(1f, delta * 0.6f);
-        Ui.gradient(g, left + 6, Math.round(marker), 84, 19);
+        Ui.gradient(g, left + 6, Math.round(marker), 84, step);
         for (int i = 0; i < buttons.size(); i++) {
             Btn b = buttons.get(i);
-            boolean hover = b.hit(mouseX, mouseY);
+            boolean hover = b.hit(mouseX, mouseY, i < TABS.length ? step : 19);
             if (i < TABS.length) {
-                if (hover && !b.selected()) Ui.round(g, b.x(), b.y(), b.w(), 19, 0xFF25253A);
+                if (hover && !b.selected()) Ui.round(g, b.x(), b.y(), b.w(), step, 0xFF25253A);
                 int shift = hover && !b.selected() ? 2 : 0;
-                g.renderItem(ICONS[i], b.x() + 3 + shift, b.y() + 2);
-                g.drawString(font, b.label(), b.x() + 23 + shift, b.y() + 6, b.selected() || hover ? WHITE : GRAY);
+                float size = Math.min(16, step - 1) / 16f;
+                g.pose().pushMatrix();
+                g.pose().translate(b.x() + 3 + shift, b.y() + (step - 16 * size) / 2);
+                g.pose().scale(size, size);
+                g.renderItem(ICONS[i], 0, 0);
+                g.pose().popMatrix();
+                g.drawString(font, b.label(), b.x() + 23 + shift, b.y() + (step - 7) / 2, b.selected() || hover ? WHITE : GRAY);
             } else {
                 Ui.round(g, b.x(), b.y(), b.w(), 19, hover ? Ui.a() : 0xFF2C2C44);
                 if (!hover) g.fill(b.x() + 3, b.y() + 17, b.x() + b.w() - 3, b.y() + 18, Ui.b());
@@ -420,6 +494,8 @@ public class MenuScreen extends Screen {
     private void content(GuiGraphics g) {
         if (tab == 0) { home(g); return; }
         if (tab == 11) { profile(g); return; }
+        if (tab == 12) { discord(g); return; }
+        if (tab == 13) { media(g); return; }
         if (tab == 1 && detail == null) { prices(g); return; }
         if (tab == 10) {
             g.drawString(font, "NETLIFY-ADRESSE", cx, top + 156, GRAY);

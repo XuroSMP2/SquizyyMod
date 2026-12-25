@@ -1,0 +1,15 @@
+// Kleiner Speicher in einer JSON-Datei. Auf Railway muss dafür ein Volume eingehängt sein.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const dir = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || './data';
+mkdirSync(dir, { recursive: true });
+const file = join(dir, 'data.json');
+
+export const data = { prices: {}, giveaways: {}, channels: {}, announced: {}, board: null,
+  ...(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) };
+
+export function save() {
+  writeFileSync(file + '.tmp', JSON.stringify(data, null, 2));
+  renameSync(file + '.tmp', file);
+}

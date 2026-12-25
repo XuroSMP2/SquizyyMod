@@ -1,0 +1,35 @@
+# Clan-Discord-Bot
+
+## 1. Bot anlegen
+1. https://discord.com/developers/applications → **New Application**.
+2. Unter **Bot**: **Reset Token** und kopieren. Niemals auf GitHub hochladen.
+3. Dort **Server Members Intent** einschalten (für Willkommensnachrichten).
+4. Unter **OAuth2 → URL Generator**: `bot` und `applications.commands` wählen, als Bot-Recht **Administrator**, Link öffnen und den Bot einladen.
+   (Wer weniger Rechte geben will: Kanäle verwalten, Rollen verwalten, Nachrichten senden, Links einbetten, Verlauf lesen, Verbinden, Threads erstellen.)
+
+## 2. Railway
+1. **New Project → Deploy from GitHub repo** → `XuroSMP2/SquizyyMod`.
+2. Im Service unter **Settings → Root Directory**: `discord-bot`.
+3. Ein **Volume** anhängen (Mount Path `/data`), sonst sind Preise und Giveaways nach jedem Neustart weg.
+4. Unter **Variables** eintragen (siehe unten).
+5. Unter **Settings → Networking → Generate Domain** eine öffentliche Adresse erzeugen.
+
+| Variable | Pflicht | Inhalt |
+|---|---|---|
+| `DISCORD_TOKEN` | ja | Bot-Token |
+| `GUILD_ID` | ja | Server-ID (Discord-Entwicklermodus an, Rechtsklick auf den Server) |
+| `CLAN_NAME` | | Standard `mrket` |
+| `DISCORD_INVITE` | | `https://discord.gg/...` |
+| `TWITCH_CHANNELS` | | Namen mit Komma, der erste erscheint in der Mod |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | für Live-Meldungen | https://dev.twitch.tv/console/apps |
+| `TIKTOK_URL`, `YOUTUBE_URL` | | ganze Links mit `https://` |
+
+## 3. Mod verbinden
+In der Datei `discord.json` (Hauptordner des Repos) die Railway-Adresse eintragen:
+
+```json
+{ "bot": "https://dein-bot.up.railway.app" }
+```
+
+## 4. Befehle
+`/setup`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
