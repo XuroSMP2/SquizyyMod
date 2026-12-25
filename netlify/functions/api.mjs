@@ -47,6 +47,17 @@ export default async req => {
   const other = String(m.name ?? '').toLowerCase();
   const valid = /^\w{1,16}$/.test(other) && other !== me;
 
+  // Login-Code für die Profil-Seite, nur für den per Mojang bestätigten Spieler selbst.
+  if (m.t === 'code') {
+    let entry = m.renew === '1' ? null : await get(`code/${me}`);
+    if (!entry) {
+      // 8 Zeichen ohne leicht verwechselbare (0/O, 1/I).
+      entry = { code: [...randomBytes(8)].map(b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''), name };
+      await db.setJSON(`code/${me}`, entry);
+    }
+    return reply({ code: entry.code });
+  }
+
   if (m.t === 'chat') {
     const text = clean(m.text);
     const clan = m.ch === 'clan' ? await clanOf(me) : null;

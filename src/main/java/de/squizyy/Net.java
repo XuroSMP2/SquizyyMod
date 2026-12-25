@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 /** Freunde und Chats über die Netlify-Function (regelmäßiges Abfragen). */
 public final class Net {
     static volatile boolean online;
+    static volatile String code = "";
     static volatile String status = "Noch nicht verbunden";
     static final List<String> global = new ArrayList<>(), clan = new ArrayList<>(), friends = new ArrayList<>();
     private static final Set<String> seen = new HashSet<>(), requests = new HashSet<>();
@@ -96,6 +97,14 @@ public final class Net {
                 return JsonParser.parseString(r.body()).getAsJsonObject();
             });
         } catch (Exception e) { return CompletableFuture.failedFuture(e); }
+    }
+
+    /** Holt den Login-Code für die Profil-Seite, mit renew wird ein neuer erzeugt. */
+    static void loadCode(boolean renew) {
+        if (token == null) return;
+        post(json("t", "code", "token", token, "renew", renew ? "1" : "0"))
+            .thenAccept(o -> { if (o.has("code")) code = o.get("code").getAsString(); })
+            .exceptionally(e -> { say("§cCode konnte nicht geladen werden."); return null; });
     }
 
     static void send(String... kv) {

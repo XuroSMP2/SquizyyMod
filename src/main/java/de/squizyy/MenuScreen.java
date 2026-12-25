@@ -14,13 +14,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen", "Profil"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
     private List<String> shown = List.of();
     private static String draftItem = "", draftMin = "", draftTime = "120";
-    private boolean wasAuction;
+    private boolean wasAuction, showCode;
     private record Btn(int x, int y, int w, String label, boolean selected, Runnable action) {
         boolean hit(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + 19; }
     }
@@ -29,9 +29,10 @@ public class MenuScreen extends Screen {
     private int left, top, w, h, cx, cw, scroll;
     private final long opened = System.currentTimeMillis();
     private float marker = -1;
+    private long nextCode;
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
-        new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR)};
+        new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG)};
 
     public MenuScreen() { super(Component.literal("SquizyyMod")); }
 
@@ -62,7 +63,7 @@ public class MenuScreen extends Screen {
         cw = w - 112;
         for (int i = 0; i < TABS.length; i++) {
             int t = i;
-            buttons.add(new Btn(left + 6, top + 30 + i * 18, 84, TABS[i], tab == i,
+            buttons.add(new Btn(left + 6, top + 30 + i * 17, 84, TABS[i], tab == i,
                 () -> { tab = t; scroll = 0; detail = null; rebuildWidgets(); }));
         }
         int y = top + h - 26;
@@ -156,6 +157,15 @@ public class MenuScreen extends Screen {
                 int half = (cw - 4) / 2;
                 button("Auto-Update: " + (auto ? "§aAN" : "§cAUS"), cx, y, half, () -> { Options.toggle("autoupdate"); rebuildWidgets(); });
                 button("Jetzt prüfen", cx + half + 4, y, half, Update::check);
+            }
+            case 11 -> {
+                Net.loadCode(false);
+                int third = (cw - 8) / 3;
+                button(showCode ? "Verstecken" : "Anzeigen", cx, y, third, () -> { showCode = !showCode; rebuildWidgets(); });
+                button("Kopieren", cx + third + 4, y, third, () -> {
+                    if (!Net.code.isEmpty()) minecraft.keyboardHandler.setClipboard(Net.code);
+                });
+                button("Neuer Code", cx + 2 * third + 8, y, third, () -> Net.loadCode(true));
             }
             default -> {
                 String[][] keys = {{"HUD", "hud"}, {"Koordinaten", "coords"}, {"Tooltip-Preise", "tooltip"}, {"Killstreak", "streak"},
@@ -325,6 +335,30 @@ public class MenuScreen extends Screen {
         }
     }
 
+    private void profile(GuiGraphics g) {
+        // Verbindung steht vielleicht erst nach dem Öffnen.
+        if (Net.code.isEmpty() && System.currentTimeMillis() >= nextCode) {
+            nextCode = System.currentTimeMillis() + 3000;
+            Net.loadCode(false);
+        }
+        String me = minecraft.getUser().getName();
+        String badge = Trusted.logo(me);
+        Ui.card(g, cx, top + 34, cw, 34);
+        g.drawString(font, "NAME", cx + 9, top + 40, GRAY);
+        g.drawString(font, "§l" + me + (badge == null ? "" : "§r " + badge), cx + 9, top + 54, WHITE);
+        Ui.card(g, cx, top + 74, cw, 50);
+        g.drawString(font, "DEIN LOGIN-CODE", cx + 9, top + 80, GRAY);
+        String text = Net.code.isEmpty() ? (Net.online ? "Lade..." : "§cOffline") : showCode ? Net.code : "••••••••";
+        g.pose().pushMatrix();
+        g.pose().translate(cx + 9f, top + 96f);
+        g.pose().scale(2f, 2f);
+        g.drawString(font, text, 0, 0, GOLD);
+        g.pose().popMatrix();
+        g.drawString(font, "Einloggen mit Name und Code auf:", cx, top + 134, GRAY);
+        g.drawString(font, font.plainSubstrByWidth(Net.url() + "/profil.html", cw), cx, top + 147, WHITE);
+        g.drawString(font, "§cGib den Code niemandem weiter!", cx, top + 164, WHITE);
+    }
+
     private void scrollbar(GuiGraphics g, int y, int height, int total, int rows, int pos) {
         if (total <= rows) return;
         int size = Math.max(12, height * rows / total);
@@ -355,7 +389,7 @@ public class MenuScreen extends Screen {
         Ui.round(g, left + w - 64, top + 6, 56, 15, Net.online ? 0xFF123A25 : 0xFF3A1620);
         g.drawCenteredString(font, Net.online ? "§a● Online" : "§c● Offline", left + w - 36, top + 10, WHITE);
         // Markierung gleitet zum aktiven Reiter.
-        float target = top + 30 + tab * 18;
+        float target = top + 30 + tab * 17;
         marker = marker < 0 ? target : marker + (target - marker) * Math.min(1f, delta * 0.6f);
         Ui.gradient(g, left + 6, Math.round(marker), 84, 19);
         for (int i = 0; i < buttons.size(); i++) {
@@ -383,6 +417,7 @@ public class MenuScreen extends Screen {
 
     private void content(GuiGraphics g) {
         if (tab == 0) { home(g); return; }
+        if (tab == 11) { profile(g); return; }
         if (tab == 1 && detail == null) { prices(g); return; }
         if (tab == 10) {
             g.drawString(font, "NETLIFY-ADRESSE", cx, top + 156, GRAY);

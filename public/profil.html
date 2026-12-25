@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mein Profil – SquizyyMod</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  input,button{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid #35354f;padding:9px;background:#0e0e18;color:#fff}
+  button{background:linear-gradient(90deg,#9b5cff,#ff4fd8);border:0;cursor:pointer}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .row input{flex:1;min-width:140px}
+  td{overflow-wrap:anywhere}
+  [hidden]{display:none!important}
+</style>
+<main>
+  <h1>Mein Profil</h1>
+  <form id="login">
+    <section>
+      <b>Login</b>
+      <div class="row">
+        <input id="name" placeholder="Ingame-Name" maxlength="16" autocomplete="username" required>
+        <input id="code" type="password" placeholder="Code aus dem Mod" maxlength="8" autocomplete="current-password" required>
+        <button>Einloggen</button>
+      </div>
+      <p>Den Code findest du im Spiel: M drücken → „Profil“.</p>
+    </section>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="panel" hidden>
+    <div class="row"><button id="logout">Ausloggen</button></div>
+    <section><h2 id="who"></h2><p id="info"></p></section>
+    <section><b>Freunde</b><table id="friends"></table></section>
+    <section><b>Offene Freundschaftsanfragen</b><table id="requests"></table></section>
+    <section><b>Deine Nachrichten der letzten 24 Stunden</b><table id="messages"></table></section>
+  </div>
+  <p><a href="/">Zur Startseite</a></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let login = null;
+  try { login = JSON.parse(sessionStorage.getItem('profile')); } catch {}
+  const time = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  function fill(id, head, rows) {
+    $(id).replaceChildren(...[head, ...(rows.length ? rows : [['Nichts vorhanden']])].map((row, i) => {
+      const tr = document.createElement('tr');
+      tr.append(...row.map(v => Object.assign(document.createElement(i ? 'td' : 'th'), { textContent: v })));
+      return tr;
+    }));
+  }
+  function logout() {
+    login = null;
+    sessionStorage.removeItem('profile');
+    document.querySelectorAll('table').forEach(t => t.replaceChildren());
+    $('login').hidden = false;
+    $('panel').hidden = true;
+  }
+  async function load() {
+    if (!login) return;
+    const current = login;
+    try {
+      const r = await fetch('/profile', { method: 'POST', body: JSON.stringify(current) });
+      const d = await r.json().catch(() => ({}));
+      if (current !== login) return;
+      if (r.status === 401) logout();
+      if (!r.ok) throw new Error(d.error ?? 'Fehler, bitte kurz warten und erneut versuchen.');
+      sessionStorage.setItem('profile', JSON.stringify(current));
+      $('login').hidden = true;
+      $('panel').hidden = false;
+      $('msg').textContent = '';
+      $('who').textContent = d.name + (d.rank ? ' [' + d.rank.toUpperCase() + ']' : '');
+      $('info').textContent = (d.online ? '🟢 online' : d.lastSeen ? 'Zuletzt online: ' + time(d.lastSeen) : 'Noch nicht online gewesen')
+        + (d.mutedUntil ? ' · Stumm bis ' + time(d.mutedUntil) : '');
+      fill('friends', ['Name', 'Status'], d.friends.map(f => [f.name, f.online ? '🟢 online' : 'offline']));
+      fill('requests', ['Von'], d.requests.map(n => [n]));
+      fill('messages', ['Zeit', 'Chat', 'Nachricht'], d.messages.map(x => [time(x.at), x.clan ?? 'Alle', x.blocked ? `⛔ ${x.text} (${x.blocked})` : x.text]));
+    } catch (e) { $('msg').textContent = e.message; }
+  }
+  $('login').onsubmit = e => {
+    e.preventDefault();
+    login = { name: $('name').value, code: $('code').value };
+    $('code').value = '';
+    $('msg').textContent = 'Lade...';
+    load();
+  };
+  $('logout').onclick = () => { logout(); $('msg').textContent = 'Ausgeloggt.'; };
+  setInterval(() => { if (!document.hidden && !$('panel').hidden) load(); }, 30000);
+  load();
+</script>
+</html>
