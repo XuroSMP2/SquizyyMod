@@ -22,11 +22,11 @@ export function dropValue(id, items) {
   return sum;
 }
 
-/** "10.5m" mal Faktor, auf eine Nachkommastelle. Freitext bleibt unverändert. */
+/** "10.5m" mal Faktor, auf zwei Nachkommastellen. Freitext bleibt unverändert. */
 export function scale(price, factor) {
   const m = /^(\d+(?:[.,]\d+)?)\s*([kmb]?)$/i.exec(price ?? '');
   if (!m) return price;
-  const value = Math.round(Number(m[1].replace(',', '.')) * factor * 10) / 10;
+  const value = Math.round(Number(m[1].replace(',', '.')) * factor * 100) / 100;
   return value > 0 ? `${value}${m[2].toLowerCase()}` : price;
 }
 

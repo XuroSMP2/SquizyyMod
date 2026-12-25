@@ -22,12 +22,19 @@ export function setSpawner(name, buy, sell) {
   return null;
 }
 
-// Startpreise, nur beim allerersten Start und ohne vorhandene Einträge.
-const START = [['Skelett', '30m', '35m'], ['Creeper', '18m', ''], ['Eisengolem', '18m', '26m'], ['Spinne', '8m', ''],
-  ['Blaze', '10m', '14.3m'], ['Kuh', '10.5m', '12m'], ['Piglin', '8m', '9.2m']];
+// Startpreise, höchstens 5m.
+const START = [['Skelett', '4.3m', '5m'], ['Creeper', '2.6m', ''], ['Eisengolem', '2.6m', '3.7m'], ['Spinne', '1.1m', ''],
+  ['Blaze', '1.4m', '2m'], ['Kuh', '1.5m', '1.7m'], ['Piglin', '1.1m', '1.3m']];
+// Frühere Startpreise: Wer sie noch unverändert hat, bekommt einmalig die neuen.
+const OLD = { skelett: ['30m', '35m'], creeper: ['18m', ''], eisengolem: ['18m', '26m'], spinne: ['8m', ''],
+  blaze: ['10m', '14.3m'], kuh: ['10.5m', '12m'], piglin: ['8m', '9.2m'] };
+
 export function seedSpawners() {
-  if (data.seeded) return;
-  if (!spawnerList().length) for (const [name, buy, sell] of START) data.spawners[name.toLowerCase()] = { name, buy, sell };
+  const empty = !data.seeded && !spawnerList().length;
+  for (const [name, buy, sell] of START) {
+    const id = name.toLowerCase(), now = data.spawners[id];
+    if (empty || (now && now.buy === OLD[id][0] && now.sell === OLD[id][1])) data.spawners[id] = { name, buy, sell };
+  }
   data.seeded = true;
   save();
 }
