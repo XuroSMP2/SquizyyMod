@@ -7,7 +7,7 @@
   <h1>SquizyyMod</h1>
   <p>Die offizielle Mod-Seite von xCrazySquizyy. Für NexoSMP, Minecraft 1.21.11 (Fabric).</p>
   <section>
-    <a class="button" href="https://github.com/Xurosmp/SquizyyMod/releases/latest/download/SquizyyMod.jar">Mod herunterladen</a>
+    <a class="button" href="https://github.com/XuroSMP2/SquizyyMod/releases/latest/download/SquizyyMod.jar">Mod herunterladen</a>
     <p id="version"></p>
     <p class="warn">⚠ DOWNLOAD AUF EIGENE GEFAHR</p>
   </section>
@@ -24,7 +24,7 @@
     <p><a href="admin.html">→ Team-Login</a></p></section>
 </main>
 <script>
-  fetch('https://api.github.com/repos/Xurosmp/SquizyyMod/releases/latest').then(r => r.ok ? r.json() : null).then(d => {
+  fetch('https://api.github.com/repos/XuroSMP2/SquizyyMod/releases/latest').then(r => r.ok ? r.json() : null).then(d => {
     if (d) document.getElementById('version').textContent = 'Aktuelle Version: ' + d.tag_name;
   });
 </script>
