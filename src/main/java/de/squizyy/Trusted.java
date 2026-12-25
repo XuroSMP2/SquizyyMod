@@ -17,9 +17,9 @@ public final class Trusted {
     private static long next;
 
     static void refresh() {
-        // Nur alle 3 Minuten, spart Netlify-Credits.
+        // Nur alle 10 Minuten, spart Netlify-Credits.
         if (System.currentTimeMillis() < next) return;
-        next = System.currentTimeMillis() + 180_000;
+        next = System.currentTimeMillis() + 600_000;
         Data.HTTP.sendAsync(HttpRequest.newBuilder(URI.create(URL)).build(), HttpResponse.BodyHandlers.ofString())
             .thenAccept(r -> {
                 if (r.statusCode() != 200) return;

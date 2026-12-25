@@ -78,6 +78,7 @@
   async function load() {
     if (!login || busy) return;
     busy = true;
+    loaded = Date.now();
     try {
       const d = await post({ since });
       sessionStorage.setItem('profile', JSON.stringify(login));
@@ -125,8 +126,13 @@
   $('add').onsubmit = e => { e.preventDefault(); run({ action: 'add', other: $('other').value }, $('msg')); $('other').value = ''; };
   document.querySelectorAll('.tab').forEach(t => t.onclick = () => { ch = t.dataset.ch; renderChat(); $('chat').scrollTop = $('chat').scrollHeight; });
   $('logout').onclick = () => { logout(); $('msg').textContent = 'Ausgeloggt.'; };
-  // Alle 5 Sekunden, nur wenn die Seite sichtbar ist (spart Netlify-Credits).
-  setInterval(() => { if (!document.hidden && !$('panel').hidden) load(); }, 5000);
+  // Spart Netlify-Credits: alle 15 Sekunden, nach 5 Minuten ohne Eingabe jede Minute, unsichtbar gar nicht.
+  let active = Date.now(), loaded = 0;
+  ['pointerdown', 'keydown'].forEach(type => addEventListener(type, () => active = Date.now()));
+  setInterval(() => {
+    const wait = Date.now() - active < 300000 ? 15000 : 60000;
+    if (!document.hidden && !$('panel').hidden && Date.now() - loaded >= wait - 500) load();
+  }, 5000);
   load();
 </script>
 </html>

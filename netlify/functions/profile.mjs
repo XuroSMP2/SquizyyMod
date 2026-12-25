@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { softenCaps } from '../lib/automod.mjs';
 import { clanOf, sendChat, addFriend, removeFriend } from '../lib/social.mjs';
 
-// Gegen Code-Raten: höchstens 60 Anfragen pro Minute und IP (der Chat fragt alle 5 Sekunden).
+// Gegen Code-Raten: höchstens 60 Anfragen pro Minute und IP (der Chat fragt alle 15 Sekunden).
 export const config = { path: '/profile', rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ['ip', 'domain'] } };
 const hash = s => createHash('sha256').update(String(s)).digest();
 const reply = (o, status = 200) => Response.json(o, { status });
@@ -36,7 +36,7 @@ export default async req => {
   const mine = all.filter(k => k.split('/')[1] === me).map(k => k.split('/')[2]);
   const asking = all.filter(k => k.split('/')[2] === me).map(k => k.split('/')[1]);
   const friends = await Promise.all(mine.filter(f => asking.includes(f))
-    .map(async f => ({ name: f, online: now - await seen(f) < 30_000 })));
+    .map(async f => ({ name: f, online: now - await seen(f) < 90_000 })));
   const mute = await get(`mute/${me}`);
   const clan = (await clanOf(me)) ?? null;
 

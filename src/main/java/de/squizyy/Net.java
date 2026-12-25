@@ -46,8 +46,9 @@ public final class Net {
         if (busy || now < nextPoll) return;
         if (url().isEmpty()) { status = "Netlify-Adresse unter Optionen eintragen"; nextPoll = now + 5000; return; }
         busy = true;
-        // Bei offenem Menü öfter abfragen, sonst Credits sparen.
-        nextPoll = now + (Minecraft.getInstance().screen instanceof MenuScreen ? 4000 : 12000);
+        // Nur bei offenem Freunde- oder Chat-Reiter oft abfragen, sonst Netlify-Credits sparen.
+        var screen = Minecraft.getInstance().screen;
+        nextPoll = now + (screen instanceof MenuScreen && MenuScreen.chatTab() ? 8000 : 30_000);
         if (token == null) login();
         else post(json("t", "poll", "token", token, "since", String.valueOf(since)))
             .thenAccept(Net::apply).whenComplete((a, err) -> { busy = false; if (err != null) fail(err); });

@@ -59,7 +59,7 @@ export default async req => {
   // poll
   await db.setJSON(`online/${me}`, { at: now });
   const myClan = await clanOf(me);
-  const since = Math.max(Number(m.since) || now, now - 60_000) - 2000;
+  const since = Math.max(Number(m.since) || now, now - 120_000) - 2000;
   const fresh = (await keys('msg/')).filter(k => Number(k.slice(4, 17)) > since).sort();
   const messages = (await Promise.all(fresh.map(async id => ({ id, ...await get(id) }))))
     .filter(x => x.text && (!x.clan || x.clan === myClan));
@@ -67,6 +67,6 @@ export default async req => {
   const mine = all.filter(k => k.split('/')[1] === me).map(k => k.split('/')[2]);
   const asking = all.filter(k => k.split('/')[2] === me).map(k => k.split('/')[1]);
   const friends = await Promise.all(mine.filter(f => asking.includes(f)).map(async f =>
-    ({ n: f, online: now - ((await get(`online/${f}`))?.at ?? 0) < 30_000 })));
+    ({ n: f, online: now - ((await get(`online/${f}`))?.at ?? 0) < 90_000 })));
   return reply({ now, messages, friends, requests: asking.filter(f => !mine.includes(f)) });
 };

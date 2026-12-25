@@ -85,7 +85,7 @@
     const admin = data.role === 'admin';
     $('who').textContent = 'Eingeloggt als ' + (admin ? 'Admin' : 'Mod');
     $('rankForm').hidden = !admin;
-    const on = o => data.now - o.at < 30000;
+    const on = o => data.now - o.at < 90000;
     $('onlineTitle').textContent = `Spieler: ${data.online.filter(on).length} online, ${data.online.length} insgesamt`;
     fill('online', ['Name', 'Status'], data.online.map(o => [o.name, on(o) ? '🟢 online' : 'zuletzt ' + time(o.at)]));
     renderLog();
@@ -109,8 +109,8 @@
   $('search').oninput = () => data && renderLog();
   $('reload').onclick = load;
   $('logout').onclick = () => { logout(); $('msg').textContent = 'Ausgeloggt.'; };
-  // Alle 20 Sekunden neu laden, nur wenn die Seite sichtbar ist.
-  setInterval(() => { if (data && !document.hidden) load(); }, 20000);
+  // Jede Minute neu laden, nur wenn die Seite sichtbar ist.
+  setInterval(() => { if (data && !document.hidden) load(); }, 60000);
   if (key) load();
 </script>
 </html>

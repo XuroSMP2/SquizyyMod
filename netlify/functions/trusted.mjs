@@ -11,7 +11,7 @@ export default async req => {
   let ranks = await db.get('ranks', { type: 'json' });
   // Alte TRUSTED-Liste übernehmen.
   ranks ??= Object.fromEntries(((await db.get('trusted', { type: 'json' })) ?? []).map(n => [n, 'trusted']));
-  if (req.method === 'GET') return Response.json(ranks, { headers: { 'Netlify-CDN-Cache-Control': 'public, max-age=60' } });
+  if (req.method === 'GET') return Response.json(ranks, { headers: { 'Netlify-CDN-Cache-Control': 'public, max-age=600' } });
   if (req.method !== 'POST') return new Response('', { status: 405 });
 
   let m; try { m = await req.json(); } catch { return new Response('', { status: 400 }); }

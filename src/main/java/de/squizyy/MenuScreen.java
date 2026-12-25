@@ -34,6 +34,8 @@ public class MenuScreen extends Screen {
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
         new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG)};
 
+    static boolean chatTab() { return tab >= 4 && tab <= 6; }
+
     public MenuScreen() { super(Component.literal("SquizyyMod")); }
 
     private void button(String label, int x, int y, int bw, Runnable action) {
