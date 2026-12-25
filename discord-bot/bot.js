@@ -2,6 +2,7 @@
 import { ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
 import { CLAN, TICKETS, button, embed, setup } from './setup.js';
+import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 
@@ -22,6 +23,13 @@ export const commands = [
     .addSubcommand(s => s.setName('vorschlag').setDescription('Preisvorschläge nach den aktuellen Marktpreisen'))
     .addSubcommand(s => s.setName('entfernen').setDescription('Spawner von der Tafel nehmen')
       .addStringOption(o => o.setName('spawner').setDescription('Spawner').setRequired(true).setAutocomplete(true)))),
+  admin(new SlashCommandBuilder().setName('rang').setDescription('Ränge vergeben')
+    .addSubcommand(s => s.setName('geben').setDescription('Rang geben')
+      .addUserOption(o => o.setName('spieler').setDescription('Wer?').setRequired(true))
+      .addStringOption(o => o.setName('rang').setDescription('Welcher Rang?').setRequired(true).addChoices(...ROLES.filter(r => r.rank).map(r => ({ name: r.name, value: r.key })))))
+    .addSubcommand(s => s.setName('entfernen').setDescription('Rang wegnehmen')
+      .addUserOption(o => o.setName('spieler').setDescription('Wer?').setRequired(true))
+      .addStringOption(o => o.setName('rang').setDescription('Welcher Rang?').setRequired(true).addChoices(...ROLES.filter(r => r.rank).map(r => ({ name: r.name, value: r.key })))))),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   admin(new SlashCommandBuilder().setName('giveaway').setDescription('Startet ein Giveaway')
     .addStringOption(o => o.setName('preis').setDescription('Was wird verlost?').setMaxLength(100).setRequired(true))
@@ -85,7 +93,7 @@ async function openTicket(i, key) {
     if (existing) return await i.editReply(`Du hast schon ein Ticket: ${existing}`);
     const parent = all.find(c => c?.type === ChannelType.GuildCategory && c.name === 'Offene Tickets')
       ?? await i.guild.channels.create({ name: 'Offene Tickets', type: ChannelType.GuildCategory });
-    const team = i.guild.roles.cache.find(r => r.name === 'Team');
+    const team = findRole(i.guild, 'team');
     const access = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory];
     const channel = await i.guild.channels.create({
       name: `${key}-${i.user.username}`.slice(0, 90), type: ChannelType.GuildText, parent: parent.id, topic: tag,
@@ -103,7 +111,7 @@ async function onButton(i) {
   if (kind === 'ticket') return openTicket(i, key);
   if (kind === 'close') {
     const owner = i.channel.topic?.split(':')[2];
-    const team = i.member.roles.cache.some(r => r.name === 'Team');
+    const team = i.member.roles.cache.has(findRole(i.guild, 'team')?.id);
     if (!i.channel.topic?.startsWith('ticket:') || (i.user.id !== owner && !team && !i.memberPermissions.has(P.ManageChannels)))
       return whisper(i, 'Das darfst du nicht.');
     await whisper(i, 'Ticket wird geschlossen.');
@@ -118,7 +126,7 @@ async function onButton(i) {
     return i.editReply(`${count} Preise übernommen, die Tafel ist aktualisiert.`);
   }
   if (kind === 'liveping') {
-    const role = i.guild.roles.cache.find(r => r.name === 'Live Ping');
+    const role = findRole(i.guild, 'live');
     if (!role) return whisper(i, 'Die Rolle fehlt, bitte /setup ausführen.');
     const has = i.member.roles.cache.has(role.id);
     await (has ? i.member.roles.remove(role) : i.member.roles.add(role));
@@ -145,6 +153,19 @@ async function onCommand(i) {
     await updateSpawnerBoard(i.guild);
     return i.editReply(`Fertig: ${r.created} Kanäle neu angelegt.` + (r.community ? '' :
       '\nDein Server ist kein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.'));
+  }
+  if (name === 'rang') {
+    const key = i.options.getString('rang'), give = i.options.getSubcommand() === 'geben';
+    if (['owner', 'admin'].includes(key) && !i.memberPermissions.has(P.Administrator)) return i.editReply('OWNER und ADMIN darf nur ein Administrator vergeben.');
+    const role = findRole(i.guild, key);
+    const member = i.options.getMember('spieler');
+    if (!role) return i.editReply('Die Rolle fehlt, führe zuerst /setup aus.');
+    if (!member) return i.editReply('Diese Person ist nicht auf dem Server.');
+    await (give ? member.roles.add(role) : member.roles.remove(role));
+    // Die Leitung gehört automatisch zum Team und sieht damit die Tickets.
+    const team = findRole(i.guild, 'team');
+    if (give && team && ['owner', 'admin', 'mod'].includes(key)) await member.roles.add(team);
+    return i.editReply({ content: `${member} ${give ? 'hat jetzt' : 'hat nicht mehr'} ${role}.`, allowedMentions: { parse: [] } });
   }
   if (name === 'spawner' && i.options.getSubcommand() === 'vorschlag') {
     const list = await newSuggestion();

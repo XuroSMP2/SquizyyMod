@@ -1,6 +1,7 @@
 // Fragt Twitch jede Minute, wer live ist, und meldet jeden Stream genau einmal.
 import { data, save } from './store.js';
 import { embed } from './setup.js';
+import { findRole } from './ranks.js';
 
 export const channels = () => (process.env.TWITCH_CHANNELS || '').split(',').map(s => s.trim().toLowerCase()).filter(s => /^\w{2,25}$/.test(s));
 export let live = [];
@@ -30,7 +31,7 @@ export async function checkTwitch(guild) {
   live = now.map(s => ({ name: s.user_name, title: s.title, url: `https://twitch.tv/${s.user_login}` }));
   const channel = guild.channels.cache.get(data.channels.twitch);
   if (!channel) return;
-  const ping = guild.roles.cache.find(r => r.name === 'Live Ping');
+  const ping = findRole(guild, 'live');
   for (const s of now) {
     if (data.announced[s.user_login] === s.id) continue;
     await channel.send({

@@ -1,6 +1,7 @@
 // Baut den Server auf. Vorhandene Kanäle und Rollen bleiben, /setup kann beliebig oft laufen.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, PermissionFlagsBits as P } from 'discord.js';
 import { data, save } from './store.js';
+import { ensureRoles, rankText } from './ranks.js';
 
 export const CLAN = process.env.CLAN_NAME || 'mrket';
 export const COLOR = 0x9b5cff;
@@ -9,7 +10,8 @@ export const COLOR = 0x9b5cff;
 export const LAYOUT = [
   [null, [
     ['regeln', '🎴', 'regeln', 'text', 'readonly'],
-    ['welcome', '❤️', 'welcome', 'text', 'readonly']]],
+    ['welcome', '❤️', 'welcome', 'text', 'readonly'],
+    ['ranks', '🏅', 'ränge', 'text', 'readonly']]],
   ['Information', [
     ['changelog', '📍', 'changelog', 'news', 'readonly'],
     ['ankuendigung', '🚩', 'ankündigung', 'news', 'readonly'],
@@ -58,11 +60,6 @@ export const embed = (title, text) => new EmbedBuilder().setColor(COLOR).setTitl
 
 export const channelName = (emoji, name, type) => type === 'voice' ? `${emoji} ${name}` : `${emoji}・${name}`;
 
-async function role(guild, name, color, mentionable = false) {
-  return guild.roles.cache.find(r => r.name === name)
-    ?? guild.roles.create({ name, color, mentionable, permissions: [] });
-}
-
 export function overwrites(guild, mode, roles) {
   const everyone = guild.roles.everyone.id;
   const bot = { id: guild.client.user.id, allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory] };
@@ -78,12 +75,7 @@ export function overwrites(guild, mode, roles) {
 export async function setup(guild) {
   await guild.channels.fetch();
   await guild.roles.fetch();
-  const roles = {
-    team: await role(guild, 'Team', 0xff4fd8),
-    trusted: await role(guild, 'Trusted', 0x4ee39a),
-    clan: await role(guild, `${CLAN} Clan`, 0x9b5cff),
-    live: await role(guild, 'Live Ping', 0x9146ff, true)
-  };
+  const roles = await ensureRoles(guild);
   // Forum- und Ankündigungskanäle gibt es nur auf Community-Servern.
   const community = guild.features.includes('COMMUNITY');
   const types = { text: ChannelType.GuildText, voice: ChannelType.GuildVoice,
@@ -116,6 +108,14 @@ export async function setup(guild) {
   if (made.twitch) await made.twitch.send({ embeds: [embed('🔴 Live-Meldungen', 'Klick den Knopf, um bei jedem Stream gepingt zu werden.')], components: [button('liveping', 'Live-Ping an/aus')] });
   for (const [key, [title, text]] of Object.entries(TICKETS)) {
     if (made[key] && !key.startsWith('spawner')) await made[key].send({ embeds: [embed(`🎫 ${title}`, text)], components: [button(`ticket:${key}`, 'Ticket öffnen')] });
+  }
+  // Die Rang-Übersicht wird bei jedem /setup aktualisiert.
+  const channel = guild.channels.cache.get(data.channels.ranks) ?? made.ranks;
+  if (channel) {
+    const card = { embeds: [embed(`🏅 Ränge bei ${CLAN}`, rankText(roles))], allowedMentions: { parse: [] } };
+    const old = data.rankBoard && await channel.messages.fetch(data.rankBoard).catch(() => null);
+    if (old) await old.edit(card);
+    else { data.rankBoard = (await channel.send(card)).id; save(); }
   }
   return { created, community };
 }

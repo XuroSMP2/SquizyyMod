@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const TABS = { spawner: 'Spawner', auktionen: 'Auktionen', auftraege: 'Aufträge', flips: 'Flips', items: 'Itempreise', clans: 'Clans', top: 'Rangliste' };
+const TABS = { start: 'Start', spawner: 'Spawner', auktionen: 'Auktionen', auftraege: 'Aufträge', flips: 'Flips', items: 'Itempreise', clans: 'Clans', top: 'Rangliste' };
 let data = null;
 
 const num = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -26,7 +26,53 @@ function table(rows, columns) {
   return el('div', 'scroll', el('table', '', el('thead', '', head), el('tbody', '', ...body)));
 }
 
+// Buchstaben-Kachel als Item-Symbol, die Farbe hängt am Namen.
+function slot(item) {
+  const e = el('i', 'slot', title(item).split(' ').map(w => w[0]).join('').slice(0, 2));
+  e.style.setProperty('--hue', [...item].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0));
+  e.setAttribute('aria-hidden', 'true');
+  return e;
+}
+// Items mit den meisten Angeboten und Aufträgen.
+function popular() {
+  const count = {};
+  for (const x of [...data.auctions, ...data.orders]) count[x.item] = (count[x.item] ?? 0) + 1;
+  return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([item]) => item);
+}
+function feed(heading, link, rows) {
+  const more = el('a', '', 'Alle ansehen');
+  more.href = '#' + link;
+  return el('section', 'panel', el('div', 'head', el('h2', '', heading), more), rows.length ? el('ul', 'feed', ...rows) : empty());
+}
+const entry = (item, name, amount, price, who, sub) => el('li', '', slot(item), el('b', '', name), el('span', 'amount', 'x' + num(amount)),
+  el('span', 'up', money(price)), el('span', 'who', who, el('small', '', sub)));
+
 const views = {
+  start() {
+    const chips = popular().filter(i => matches(title(i))).map(item => {
+      const b = el('button', 'chip', slot(item), title(item));
+      b.onclick = () => { $('search').value = title(item); location.hash = 'items'; };
+      return b;
+    });
+    const stat = (label, value, link) => {
+      const a = el('a', 'stat', el('span', '', label), el('b', '', num(value)));
+      a.href = '#' + link;
+      return a;
+    };
+    const spawners = data.spawners.filter(s => matches(s.name)).map(s => el('li', '', el('b', '', s.name),
+      el('span', 'up', s.buy || '–'), el('span', 'down', s.sell || '–')));
+    return el('div', 'start',
+      el('h2', '', 'Gefragte Items'), chips.length ? el('div', 'chips', ...chips) : empty(),
+      el('div', 'stats', stat('Auktionen', data.auctions.length, 'auktionen'), stat('Aufträge', data.orders.length, 'auftraege'),
+        stat('Spieler', data.players, 'top'), stat('Clans', data.clans.length, 'clans')),
+      el('div', 'columns',
+        feed('Auktionen, enden bald', 'auktionen', data.auctions.filter(a => matches(title(a.item), a.seller)).slice(0, 8)
+          .map(a => entry(a.item, a.title ?? title(a.item), a.amount, a.price, a.seller, left(a.ends)))),
+        feed('Größte Aufträge', 'auftraege', data.orders.filter(o => matches(title(o.item), o.owner)).slice(0, 8)
+          .map(o => entry(o.item, title(o.item), o.open, o.price, o.owner, 'pro Stück')))),
+      el('section', 'panel', el('div', 'head', el('h2', '', 'Spawner-Handel'), Object.assign(el('a', '', 'Alle ansehen'), { href: '#spawner' })),
+        spawners.length ? el('ul', 'ticker', el('li', 'label', el('b', '', 'Spawner'), el('span', '', 'Wir kaufen'), el('span', '', 'Wir verkaufen')), ...spawners) : empty()));
+  },
   spawner() {
     const list = data.spawners.filter(s => matches(s.name));
     if (!list.length) return empty();
@@ -60,7 +106,7 @@ const views = {
   }
 };
 
-const current = () => Object.hasOwn(TABS, location.hash.slice(1)) ? location.hash.slice(1) : 'spawner';
+const current = () => Object.hasOwn(TABS, location.hash.slice(1)) ? location.hash.slice(1) : 'start';
 function render() {
   const tab = current();
   $('tabs').replaceChildren(...Object.entries(TABS).map(([key, label]) => {
