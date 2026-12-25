@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SquizyyMod – offizielle Seite</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <h1>SquizyyMod</h1>
+  <p>Die offizielle Mod-Seite von xCrazySquizyy. Für NexoSMP, Minecraft 1.21.11 (Fabric).</p>
+  <section>
+    <a class="button" href="https://github.com/Xurosmp/SquizyyMod/releases/latest/download/SquizyyMod.jar">Mod herunterladen</a>
+    <p id="version"></p>
+    <p class="warn">⚠ DOWNLOAD AUF EIGENE GEFAHR</p>
+  </section>
+  <section>
+    <b>Installation</b>
+    <ol><li>Fabric Loader (0.19.5 oder neuer) für 1.21.11 installieren.</li>
+    <li>Fabric API für 1.21.11 und die SquizyyMod-Datei in den mods-Ordner legen.</li>
+    <li>Spiel starten und M drücken.</li></ol>
+    <p>Der Mod aktualisiert sich selbst beim Beenden. Abschalten: im Menü unter „Meta“.</p>
+  </section>
+  <section><b>Features</b><p>AH-Preise, Auktion, Giveaway, Freunde und Chat, Ränge, Killstreak, HUD, Rechner, Shulker-Werte.</p>
+    <p><a href="meta.html">→ Secret Meta (stündlich neu)</a></p></section>
+</main>
+<script>
+  fetch('https://api.github.com/repos/Xurosmp/SquizyyMod/releases/latest').then(r => r.ok ? r.json() : null).then(d => {
+    if (d) document.getElementById('version').textContent = 'Aktuelle Version: ' + d.tag_name;
+  });
+</script>
+</html>

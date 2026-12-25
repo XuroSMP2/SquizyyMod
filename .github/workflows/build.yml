@@ -1,0 +1,27 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.6.0 }
+      - run: gradle build
+      - uses: actions/upload-artifact@v4
+        with: { name: SquizyyMod, path: build/libs/*.jar }
+      - name: Release veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.0.$GITHUB_RUN_NUMBER"
+          mkdir out
+          cp "build/libs/SquizyyMod-$V.jar" out/SquizyyMod.jar
+          echo "$V" > out/version.txt
+          sha256sum out/SquizyyMod.jar | cut -d' ' -f1 > out/sha256.txt
+          gh release create "v$V" out/* --title "SquizyyMod $V" --notes "Automatisch gebaut"

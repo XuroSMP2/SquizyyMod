@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Meta – SquizyyMod</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <h1>Secret Meta</h1>
+  <p id="time">Lade...</p>
+  <section><b>Aufträge weit über Marktpreis</b><table id="orders"></table></section>
+  <section><b>Flips: im AH kaufen, an Auftrag liefern</b><table id="flips"></table></section>
+  <p class="warn">Angebote können schon weg sein. Vor dem Kauf im Spiel prüfen. <a href="/">Zur Startseite</a></p>
+</main>
+<script>
+  function fill(id, head, rows) {
+    const table = document.getElementById(id);
+    table.replaceChildren(...[head, ...(rows.length ? rows : [['Gerade nichts']])].map((row, i) => {
+      const tr = document.createElement('tr');
+      tr.append(...row.map(v => Object.assign(document.createElement(i ? 'td' : 'th'), { textContent: v })));
+      return tr;
+    }));
+  }
+  const money = v => '$' + v.toLocaleString('de-DE');
+  async function load() {
+    try {
+      const d = await (await fetch('/meta')).json();
+      document.getElementById('time').textContent = 'Stand: ' + new Date(d.updated).toLocaleString('de-DE');
+      fill('orders', ['Item', 'Preis', 'Markt', 'Offen', 'Maximal'], d.orders.map(o => [o.item, money(o.price), money(o.market), o.open, money(o.max)]));
+      fill('flips', ['Item', 'Anzahl', 'Verkäufer', 'Kaufen für', 'Gewinn'], d.flips.map(f => [f.item, f.amount, f.seller, money(f.buy), money(f.profit)]));
+    } catch { document.getElementById('time').textContent = 'Daten gerade nicht erreichbar.'; }
+  }
+  load(); setInterval(load, 3600000);
+</script>
+</html>
