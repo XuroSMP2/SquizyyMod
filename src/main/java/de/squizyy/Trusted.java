@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 /** TRUSTED-Liste, verwaltet auf der Admin-Seite bei Netlify. */
 public final class Trusted {
-    private static final String URL = "https://squizyymod.netlify.app/trusted";
+    private static final String URL = "https://squizyyplusmod.netlify.app/trusted";
     // Reihenfolge = Zeichen in assets/minecraft/font/default.json
     private static final List<String> RANKS = List.of("trusted", "vip", "mod", "admin", "owner", "media");
     private static volatile Map<String, String> ranks = Map.of();

@@ -11,7 +11,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /** Auto-Update über GitHub-Releases und die stündliche Secret-Meta. */
 public final class Update {
     private static final String RELEASE = "https://github.com/XuroSMP2/SquizyyMod/releases/latest/download/";
-    private static final String META = "https://squizyymod.netlify.app/meta";
+    private static final String META = "https://squizyyplusmod.netlify.app/meta";
     private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
     static volatile String status = "Noch nicht geprüft";
     static volatile List<String> meta = List.of("Lade Meta...");
