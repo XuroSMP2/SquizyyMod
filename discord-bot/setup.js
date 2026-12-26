@@ -20,6 +20,9 @@ export function category(title) {
   return `✦ ━ ${emoji} ${bold(words.toUpperCase())} ━ ✦`;
 }
 
+// Frühere Namen, damit ein alter Kanal nicht doppelt angelegt wird.
+const FORMER = { berry: 'berry-farm-ankauf' };
+
 // Name ohne Verzierung, damit Kanäle aus früheren Designs wiedergefunden werden.
 export const bare = name => name.replace(/\uFE0F/g, '').replace(/^.*?[・┃︱](?=.)/u, '').normalize('NFKC')
   .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -53,7 +56,7 @@ export const LAYOUT = [
   [category('☄️ Tickets'), [
     ['support', '💜', 'ticket-support', 'text', 'readonly'],
     ['spawner', '👾', 'spawner-handel', 'text', 'readonly'],
-    ['berry', '🍇', 'berry-farm-ankauf', 'text', 'readonly'],
+    ['berry', '🌾', 'farm-ankauf', 'text', 'readonly'],
     ['maparts', '🌌', 'maparts', 'forum'],
     ['bewerbung', '🛸', `${CLAN}-clan-bewerbung`, 'text', 'readonly'],
     ['mapartticket', '🪐', 'mapart-tickets', 'text', 'readonly']]],
@@ -68,7 +71,7 @@ export const TICKETS = {
   spawner: ['Spawner-Handel', 'Spawner kaufen oder verkaufen.'],
   spawnerverkauf: ['Spawner verkaufen', 'Welche Spawner und wie viele willst du uns verkaufen?'],
   spawnerkauf: ['Spawner kaufen', 'Welche Spawner und wie viele willst du kaufen?'],
-  berry: ['Berry-Farm-Ankauf', 'Verkaufe deine Berry-Farm-Erträge.'],
+  berry: ['Farm-Ankauf', 'Verkaufe uns die Erträge deiner automatischen Farmen: Item und Menge dazuschreiben.'],
   bewerbung: ['Clan-Bewerbung', `Bewirb dich beim ${CLAN}-Clan: Ingame-Name, Alter, Spielzeit.`],
   mapartticket: ['Mapart', 'Mapart bestellen oder anbieten.']
 };
@@ -131,7 +134,7 @@ export function styled(channel) {
     return known ?? category(`${emoji ?? '✨'} ${core}`);
   }
   const all = LAYOUT.flatMap(([, channels]) => channels);
-  const known = all.find(([key]) => data.channels[key] === channel.id) ?? all.find(([, , name]) => plain(name) === plain(channel.name));
+  const known = all.find(([key]) => data.channels[key] === channel.id) ?? all.find(([key, , name]) => [name, FORMER[key] ?? name].some(n => plain(n) === plain(channel.name)));
   return known ? channelName(known[1], known[2]) : channelName(emoji ?? '✨', core);
 }
 
@@ -183,7 +186,7 @@ export async function setup(guild) {
     }
     for (const [key, emoji, name, type, mode] of channels) {
       const full = channelName(emoji, name, type);
-      let channel = guild.channels.cache.get(data.channels[key]) ?? guild.channels.cache.find(c => c.type !== ChannelType.GuildCategory && plain(c.name) === plain(name));
+      let channel = guild.channels.cache.get(data.channels[key]) ?? guild.channels.cache.find(c => c.type !== ChannelType.GuildCategory && [name, FORMER[key] ?? name].some(n => plain(c.name) === plain(n)));
       if (!channel) {
         channel = await guild.channels.create({ name: full, type: types[type], parent: parent?.id,
           permissionOverwrites: overwrites(guild, mode, roles, key) });
