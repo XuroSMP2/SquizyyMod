@@ -5,7 +5,7 @@ import { CLAN, embed } from './setup.js';
 import { coins, short } from './order.js';
 
 // Alle Spawner, die es auf dem Server gibt.
-export const KNOWN = ['Skelett', 'Wither-Skelett', 'Zombie', 'Zombifizierter Piglin', 'Ertrunkener', 'Creeper', 'Spinne', 'Blaze', 'Böe',
+export const KNOWN = ['Skelett', 'Wither-Skelett', 'Zombie', 'Ertrunkener', 'Creeper', 'Spinne', 'Blaze', 'Böe',
   'Hexe', 'Diener', 'Plünderer', 'Schleim', 'Shulker', 'Eisengolem', 'Kuh', 'Schwein', 'Schaf', 'Skelettpferd'];
 export const spawnerList = () => Object.values(data.spawners);
 
@@ -29,20 +29,21 @@ export function setSpawner(name, buy, sell) {
 const START = [['Skelett', '2.15m', '2.5m'], ['Shulker', '2m', '2.5m'], ['Wither-Skelett', '1.6m', '2m'], ['Eisengolem', '1.3m', '1.85m'],
   ['Creeper', '1.3m', ''], ['Böe', '1.2m', '1.5m'], ['Diener', '1m', '1.3m'], ['Plünderer', '0.9m', '1.15m'], ['Hexe', '0.9m', '1.15m'],
   ['Schleim', '0.8m', '1m'], ['Kuh', '0.75m', '0.85m'], ['Blaze', '0.7m', '1m'], ['Ertrunkener', '0.6m', '0.75m'],
-  ['Zombifizierter Piglin', '0.55m', '0.65m'], ['Spinne', '0.55m', ''], ['Schwein', '0.5m', '0.6m'], ['Zombie', '0.45m', '0.55m'],
+  ['Spinne', '0.55m', ''], ['Schwein', '0.5m', '0.6m'], ['Zombie', '0.45m', '0.55m'],
   ['Schaf', '0.4m', '0.5m'], ['Skelettpferd', '0.4m', '0.5m']];
 // Frühere Startpreise als "Ankauf/Verkauf": Wer sie noch unverändert hat, bekommt einmalig die neuen.
 const OLD = { skelett: ['30m/35m', '4.3m/5m'], creeper: ['18m/', '2.6m/'], eisengolem: ['18m/26m', '2.6m/3.7m'], spinne: ['8m/', '1.1m/'],
-  blaze: ['10m/14.3m', '1.4m/2m'], kuh: ['10.5m/12m', '1.5m/1.7m'], 'zombifizierter piglin': ['8m/9.2m', '1.1m/1.3m'] };
+  blaze: ['10m/14.3m', '1.4m/2m'], kuh: ['10.5m/12m', '1.5m/1.7m'] };
 
 export function seedSpawners() {
-  // "Piglin" heißt jetzt wie im Spiel.
-  if (data.spawners.piglin) {
-    data.spawners['zombifizierter piglin'] = { ...data.spawners.piglin, name: 'Zombifizierter Piglin' };
-    delete data.spawners.piglin;
-  }
   if (!(data.priceVersion >= 2)) listStart();
   if (!(data.priceVersion >= 3)) raise();
+  // Den Piglin-Spawner handelt der Clan nicht.
+  if (data.priceVersion < 4) {
+    delete data.spawners.piglin;
+    delete data.spawners['zombifizierter piglin'];
+    data.priceVersion = 4;
+  }
   save();
 }
 

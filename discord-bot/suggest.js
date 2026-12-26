@@ -7,7 +7,7 @@ import { button, embed } from './setup.js';
 // Durchschnittliche Drops pro Mob ohne Looting.
 const DROPS = {
   skelett: { bone: 1, arrow: 1 }, 'wither-skelett': { bone: 1, coal: 0.33 }, skelettpferd: { bone: 1 }, zombie: { rotten_flesh: 1 },
-  'zombifizierter piglin': { gold_nugget: 0.5, rotten_flesh: 0.5 }, ertrunkener: { rotten_flesh: 1, copper_ingot: 0.11 },
+  ertrunkener: { rotten_flesh: 1, copper_ingot: 0.11 },
   creeper: { gunpowder: 1 }, spinne: { string: 1, spider_eye: 0.33 }, blaze: { blaze_rod: 0.5 }, 'böe': { breeze_rod: 1.5 },
   schleim: { slime_ball: 1 }, shulker: { shulker_shell: 0.5 }, eisengolem: { iron_ingot: 4 }, kuh: { leather: 1, beef: 2 },
   schwein: { porkchop: 2 }, schaf: { white_wool: 1, mutton: 1.5 }
