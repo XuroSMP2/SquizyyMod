@@ -2,6 +2,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
 import { CLAN, embed } from './setup.js';
+import { coins, short } from './order.js';
 
 // Alle Spawner, die es auf dem Server gibt.
 export const KNOWN = ['Skelett', 'Wither-Skelett', 'Zombie', 'Zombifizierter Piglin', 'Ertrunkener', 'Creeper', 'Spinne', 'Blaze', 'Böe',
@@ -24,7 +25,7 @@ export function setSpawner(name, buy, sell) {
   return null;
 }
 
-// Startpreise, höchstens 2,5m: [Name, Wir kaufen, Wir verkaufen].
+// Grundpreise vor der Erhöhung: [Name, Wir kaufen, Wir verkaufen].
 const START = [['Skelett', '2.15m', '2.5m'], ['Shulker', '2m', '2.5m'], ['Wither-Skelett', '1.6m', '2m'], ['Eisengolem', '1.3m', '1.85m'],
   ['Creeper', '1.3m', ''], ['Böe', '1.2m', '1.5m'], ['Diener', '1m', '1.3m'], ['Plünderer', '0.9m', '1.15m'], ['Hexe', '0.9m', '1.15m'],
   ['Schleim', '0.8m', '1m'], ['Kuh', '0.75m', '0.85m'], ['Blaze', '0.7m', '1m'], ['Ertrunkener', '0.6m', '0.75m'],
@@ -40,7 +41,12 @@ export function seedSpawners() {
     data.spawners['zombifizierter piglin'] = { ...data.spawners.piglin, name: 'Zombifizierter Piglin' };
     delete data.spawners.piglin;
   }
-  if (data.priceVersion >= 2) return save();
+  if (!(data.priceVersion >= 2)) listStart();
+  if (!(data.priceVersion >= 3)) raise();
+  save();
+}
+
+function listStart() {
   const first = !data.seeded && !spawnerList().length;
   for (const [name, buy, sell] of START) {
     const id = name.toLowerCase(), now = data.spawners[id];
@@ -48,8 +54,20 @@ export function seedSpawners() {
     const replace = now ? (!now.buy && !now.sell) || OLD[id]?.includes(`${now.buy}/${now.sell}`) : first || !data.allListed;
     if (replace) data.spawners[id] = { name, buy, sell };
   }
-  Object.assign(data, { seeded: true, allListed: true, priceVersion: 2, pending: [], lastSuggestion: '' });
-  save();
+  Object.assign(data, { seeded: true, allListed: true, priceVersion: 2 });
+}
+
+// Alle Preise einmalig verdoppeln, damit sind es höchstens 5m. Was schon über 2,5m liegt, bleibt.
+function raise() {
+  for (const spawner of spawnerList()) {
+    for (const side of ['buy', 'sell']) {
+      const value = coins(spawner[side]);
+      if (value && value <= 2_500_000) spawner[side] = short(value * 2);
+    }
+    // Neuer Preis, neuer Vergleichswert für die Vorschläge.
+    delete spawner.ref;
+  }
+  Object.assign(data, { priceVersion: 3, pending: [], lastSuggestion: '' });
 }
 
 export function removeSpawner(name) {
