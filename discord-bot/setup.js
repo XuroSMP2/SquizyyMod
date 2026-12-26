@@ -154,6 +154,15 @@ export async function restyle(guild) {
   return result;
 }
 
+// Neue Nachricht posten und die früheren des Bots mit demselben Knopf löschen.
+async function repost(channel, buttonId, payload) {
+  const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+  const old = [...(recent?.values?.() ?? [])].filter(m => m.author?.id === channel.client?.user.id
+    && m.components?.some(row => row.components.some(c => c.customId === buttonId)));
+  await channel.send(payload);
+  for (const message of old) await message.delete().catch(e => console.warn(`Altes Panel: ${e.message}`));
+}
+
 export async function setup(guild) {
   await guild.channels.fetch();
   await guild.roles.fetch();
@@ -202,8 +211,12 @@ export async function setup(guild) {
   if (made.welcome) await made.welcome.send({ embeds: [embed(`Willkommen bei ${CLAN}!`, 'Lies die Regeln und klick dort auf „Regeln akzeptieren“, dann siehst du alle Kanäle.')] });
   if (made.vouches) await made.vouches.send({ embeds: [embed('⭐ Vouches', 'Nach einem Handel: `/vouch` und den Händler bewerten. Mit `/bewertungen` prüfst du jemanden vor dem Handel.')] });
   if (made.twitch) await made.twitch.send({ embeds: [embed('🔴 Live-Meldungen', 'Klick den Knopf, um bei jedem Stream gepingt zu werden.')], components: [button('liveping', 'Live-Ping an/aus')] });
+  // Ticket-Panels werden bei jedem /setup neu gepostet.
   for (const [key, [title, text]] of Object.entries(TICKETS)) {
-    if (made[key] && !key.startsWith('spawner')) await made[key].send({ embeds: [embed(`🎫 ${title}`, text)], components: [button(`ticket:${key}`, 'Ticket öffnen')] });
+    const target = !key.startsWith('spawner') && (guild.channels.cache.get(data.channels[key]) ?? made[key]);
+    if (!target?.send) continue;
+    await repost(target, `ticket:${key}`, { embeds: [embed(`🎫 ${title}`, text)], components: [button(`ticket:${key}`, 'Ticket öffnen')] })
+      .catch(e => console.warn(`Panel ${title}: ${e.message}`));
   }
   // Die Rang-Übersicht wird bei jedem /setup aktualisiert.
   const channel = guild.channels.cache.get(data.channels.ranks) ?? made.ranks;

@@ -135,7 +135,7 @@ async function runSetup(i) {
   try {
     await i.editReply('Ich überarbeite den Server, das dauert einen Moment...');
     const r = await setup(i.guild);
-    await updateSpawnerBoard(i.guild);
+    await updateSpawnerBoard(i.guild, true);
     await repostPanels(i.guild);
     await updateFarmBoard(i.guild).catch(e => console.warn(`Farm-Tafel: ${e.message}`));
     const failed = await serverSettings(i.guild);

@@ -63,14 +63,15 @@ export function boardMessage() {
   return { embeds: [card], components: [new ActionRowBuilder().addComponents(ticket('spawnerverkauf', 'Spawner verkaufen'), ticket('spawnerkauf', 'Spawner kaufen'))] };
 }
 
-export async function updateSpawnerBoard(guild) {
+export async function updateSpawnerBoard(guild, fresh = false) {
   const channel = guild.channels.cache.get(data.channels.spawner);
   if (!channel) return false;
   const old = data.spawnerBoard && await channel.messages.fetch(data.spawnerBoard).catch(() => null);
-  if (old) await old.edit(boardMessage());
+  if (old && !fresh) await old.edit(boardMessage());
   else {
     data.spawnerBoard = (await channel.send(boardMessage())).id;
     save();
+    await old?.delete().catch(e => console.warn(`Alte Spawner-Tafel: ${e.message}`));
   }
   return true;
 }

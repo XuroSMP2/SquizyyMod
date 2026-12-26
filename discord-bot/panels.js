@@ -68,7 +68,7 @@ export async function panel(i) {
   return `Panel „${p.title}“ ${action === 'erstellen' ? 'gepostet' : 'aktualisiert'} in <#${p.channel}>.`;
 }
 
-// Nach /setup: fehlende Panels wieder posten, auch wenn die Kanäle neu angelegt wurden.
+// Bei /setup: jedes Panel frisch posten und die alte Nachricht entfernen.
 export async function repostPanels(guild) {
   for (const [id, p] of Object.entries(data.panels)) {
     const channel = guild.channels.cache.get(p.channel)
@@ -76,9 +76,12 @@ export async function repostPanels(guild) {
     if (!channel) continue;
     p.channel = channel.id;
     p.channelName = channel.name;
-    if (!await messageOf(guild, p)) {
-      await channel.send(card(id, p)).then(m => p.message = m.id, e => console.warn(`Panel ${p.title}: ${e.message}`));
-    }
+    const old = await messageOf(guild, p);
+    // Erst neu posten, dann löschen: Klappt das Posten nicht, bleibt das alte Panel stehen.
+    try {
+      p.message = (await channel.send(card(id, p))).id;
+      await old?.delete();
+    } catch (e) { console.warn(`Panel ${p.title}: ${e.message}`); }
     save();
   }
 }
