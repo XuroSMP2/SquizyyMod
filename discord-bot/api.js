@@ -7,11 +7,13 @@ import { spawnerList } from './spawner.js';
 import { market } from './market.js';
 import * as twitch from './twitch.js';
 
+// Einladung zum Clan-Discord. Eine Railway-Variable DISCORD_INVITE hat Vorrang.
+const invite = () => process.env.DISCORD_INVITE || 'https://discord.gg/EewHrmQJQ9';
 const link = value => /^https:\/\//.test(value ?? '') ? value : '';
 const spawnerPrice = s => [s.buy && `Ankauf ${s.buy}`, s.sell && `Verkauf ${s.sell}`].filter(Boolean).join(' / ') || 'auf Anfrage';
 
 export const publicData = () => ({
-  invite: link(process.env.DISCORD_INVITE),
+  invite: link(invite()),
   twitch: twitch.channels().length ? `https://twitch.tv/${twitch.channels()[0]}` : '',
   tiktok: link(process.env.TIKTOK_URL),
   youtube: link(process.env.YOUTUBE_URL),
@@ -41,7 +43,7 @@ export const startApi = port => createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
     if (path === '/api/public') return json(req, res, 200, publicData());
-    if (path === '/api/market') return json(req, res, 200, { ...await market(), spawners: spawnerList(), invite: link(process.env.DISCORD_INVITE) });
+    if (path === '/api/market') return json(req, res, 200, { ...await market(), spawners: spawnerList(), invite: link(invite()) });
     if (!Object.hasOwn(FILES, path)) return json(req, res, 404, { error: 'Nicht gefunden' });
     const [file, type] = FILES[path];
     send(req, res, 200, type, await readFile(new URL(`./web/${file}`, import.meta.url)));
