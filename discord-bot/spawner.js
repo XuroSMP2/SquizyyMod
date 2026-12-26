@@ -24,30 +24,31 @@ export function setSpawner(name, buy, sell) {
   return null;
 }
 
-// Startpreise, höchstens 5m.
-const START = [['Skelett', '4.3m', '5m'], ['Creeper', '2.6m', ''], ['Eisengolem', '2.6m', '3.7m'], ['Spinne', '1.1m', ''],
-  ['Blaze', '1.4m', '2m'], ['Kuh', '1.5m', '1.7m'], ['Zombifizierter Piglin', '1.1m', '1.3m']];
-// Frühere Startpreise: Wer sie noch unverändert hat, bekommt einmalig die neuen.
-const OLD = { skelett: ['30m', '35m'], creeper: ['18m', ''], eisengolem: ['18m', '26m'], spinne: ['8m', ''],
-  blaze: ['10m', '14.3m'], kuh: ['10.5m', '12m'], 'zombifizierter piglin': ['8m', '9.2m'] };
+// Startpreise, höchstens 2,5m: [Name, Wir kaufen, Wir verkaufen].
+const START = [['Skelett', '2.15m', '2.5m'], ['Shulker', '2m', '2.5m'], ['Wither-Skelett', '1.6m', '2m'], ['Eisengolem', '1.3m', '1.85m'],
+  ['Creeper', '1.3m', ''], ['Böe', '1.2m', '1.5m'], ['Diener', '1m', '1.3m'], ['Plünderer', '0.9m', '1.15m'], ['Hexe', '0.9m', '1.15m'],
+  ['Schleim', '0.8m', '1m'], ['Kuh', '0.75m', '0.85m'], ['Blaze', '0.7m', '1m'], ['Ertrunkener', '0.6m', '0.75m'],
+  ['Zombifizierter Piglin', '0.55m', '0.65m'], ['Spinne', '0.55m', ''], ['Schwein', '0.5m', '0.6m'], ['Zombie', '0.45m', '0.55m'],
+  ['Schaf', '0.4m', '0.5m'], ['Skelettpferd', '0.4m', '0.5m']];
+// Frühere Startpreise als "Ankauf/Verkauf": Wer sie noch unverändert hat, bekommt einmalig die neuen.
+const OLD = { skelett: ['30m/35m', '4.3m/5m'], creeper: ['18m/', '2.6m/'], eisengolem: ['18m/26m', '2.6m/3.7m'], spinne: ['8m/', '1.1m/'],
+  blaze: ['10m/14.3m', '1.4m/2m'], kuh: ['10.5m/12m', '1.5m/1.7m'], 'zombifizierter piglin': ['8m/9.2m', '1.1m/1.3m'] };
 
 export function seedSpawners() {
-  const empty = !data.seeded && !spawnerList().length;
-  // "Piglin" heißt jetzt wie im Spiel, die Preise bleiben.
+  // "Piglin" heißt jetzt wie im Spiel.
   if (data.spawners.piglin) {
     data.spawners['zombifizierter piglin'] = { ...data.spawners.piglin, name: 'Zombifizierter Piglin' };
     delete data.spawners.piglin;
   }
+  if (data.priceVersion >= 2) return save();
+  const first = !data.seeded && !spawnerList().length;
   for (const [name, buy, sell] of START) {
     const id = name.toLowerCase(), now = data.spawners[id];
-    if (empty || (now && now.buy === OLD[id][0] && now.sell === OLD[id][1])) data.spawners[id] = { name, buy, sell };
+    // Fehlende nur ergänzen, solange noch nie alle auf der Tafel waren (sonst wurden sie entfernt).
+    const replace = now ? (!now.buy && !now.sell) || OLD[id]?.includes(`${now.buy}/${now.sell}`) : first || !data.allListed;
+    if (replace) data.spawners[id] = { name, buy, sell };
   }
-  data.seeded = true;
-  // Einmalig alle übrigen Spawner ohne Preis auf die Tafel.
-  if (!data.allListed) {
-    for (const name of KNOWN) data.spawners[name.toLowerCase()] ??= { name, buy: '', sell: '' };
-    data.allListed = true;
-  }
+  Object.assign(data, { seeded: true, allListed: true, priceVersion: 2, pending: [], lastSuggestion: '' });
   save();
 }
 
