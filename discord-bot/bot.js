@@ -127,6 +127,7 @@ async function runSetup(i, mode) {
     const failed = await serverSettings(i.guild);
     if (Object.keys(data.prices).length) await updateBoard(i.guild);
     const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
+      + (r.restored ? `\n${r.restored} ${r.restored === 1 ? 'Person hat' : 'Personen haben'} fehlende Ränge zurückbekommen.` : '')
       + (removed?.kept ? `\n${removed.kept} Kanäle ließ Discord nicht löschen.` : '')
       + (failed.length ? `\nNicht gesetzt, bitte selbst einstellen: ${failed.join(', ')}.` : '')
       + (r.community ? '' : '\nKein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.');

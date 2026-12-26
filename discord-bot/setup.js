@@ -1,5 +1,6 @@
 // Baut den Server auf. Vorhandene Kanäle und Rollen bleiben, /setup kann beliebig oft laufen.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, PermissionFlagsBits as P } from 'discord.js';
+import { restoreAll } from './keep.js';
 import { data, save } from './store.js';
 import { ensureRoles, rankText } from './ranks.js';
 
@@ -121,6 +122,7 @@ export async function setup(guild) {
   await guild.channels.fetch();
   await guild.roles.fetch();
   const roles = await ensureRoles(guild);
+  const restored = await restoreAll(guild);
   // Forum- und Ankündigungskanäle gibt es nur auf Community-Servern.
   const community = guild.features.includes('COMMUNITY');
   const types = { text: ChannelType.GuildText, voice: ChannelType.GuildVoice,
@@ -174,5 +176,5 @@ export async function setup(guild) {
     if (old) await old.edit(card);
     else { data.rankBoard = (await channel.send(card)).id; save(); }
   }
-  return { created, community };
+  return { created, community, restored };
 }
