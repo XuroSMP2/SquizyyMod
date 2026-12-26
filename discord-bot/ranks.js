@@ -1,7 +1,7 @@
 // Alle Ränge aus der Mod plus die Server-Rollen. Rollen bekommen bewusst keine Rechte.
 import { data, save } from './store.js';
 
-const CLAN = process.env.CLAN_NAME || 'mrket';
+const CLAN = process.env.CLAN_NAME || 'MRKET';
 
 // Reihenfolge = Rang von oben nach unten. old: früherer Rollenname, der umbenannt wird.
 export const ROLES = [

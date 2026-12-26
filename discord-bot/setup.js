@@ -4,7 +4,7 @@ import { restoreAll } from './keep.js';
 import { data, save } from './store.js';
 import { ensureRoles, rankText } from './ranks.js';
 
-export const CLAN = process.env.CLAN_NAME || 'mrket';
+export const CLAN = process.env.CLAN_NAME || 'MRKET';
 export const COLOR = 0x9b5cff;
 
 // Lila Rahmen für alle Kategorien.
