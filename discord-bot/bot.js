@@ -1,7 +1,7 @@
 // Befehle, Knöpfe, Giveaways, Preise.
 import { ActionRowBuilder, ButtonBuilder, ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
-import { CLAN, TICKETS, button, embed, setup, wipe } from './setup.js';
+import { CLAN, TICKETS, button, category, embed, plain, setup, wipe } from './setup.js';
 import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
@@ -98,8 +98,8 @@ async function openTicket(i, key, details) {
     const all = await i.guild.channels.fetch();
     const existing = all.find(c => c?.topic === tag);
     if (existing) return await i.editReply(`Du hast schon ein Ticket: ${existing}`);
-    const parent = all.find(c => c?.type === ChannelType.GuildCategory && c.name === 'Offene Tickets')
-      ?? await i.guild.channels.create({ name: 'Offene Tickets', type: ChannelType.GuildCategory });
+    const parent = all.find(c => c?.type === ChannelType.GuildCategory && plain(c.name) === 'offene-tickets')
+      ?? await i.guild.channels.create({ name: category('🎫 Offene Tickets'), type: ChannelType.GuildCategory });
     const team = findRole(i.guild, 'team');
     const access = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory];
     const channel = await i.guild.channels.create({

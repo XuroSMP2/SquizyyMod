@@ -7,42 +7,49 @@ import { ensureRoles, rankText } from './ranks.js';
 export const CLAN = process.env.CLAN_NAME || 'mrket';
 export const COLOR = 0x9b5cff;
 
+// Lila Rahmen für alle Kategorien.
+export function category(title) { return `╭・${title}・╮`; }
+
+// Name ohne Verzierung, damit /setup Kanäle aus früheren Designs wiederfindet und umbenennt.
+export const plain = name => name.toLowerCase().replace(/[╭╮]/g, '').replace(/^.*?[・┃](?=.)/u, '').replace(/・$/, '')
+  .replace(/^[^\p{L}\p{N}]+/u, '').trim().replace(/\s+/g, '-');
+
 // [Schlüssel, Emoji, Name, Art, Zusatz]
 export const LAYOUT = [
   [null, [
-    ['regeln', '🎴', 'regeln', 'text', 'readonly'],
-    ['welcome', '❤️', 'welcome', 'text', 'readonly'],
-    ['ranks', '🏅', 'ränge', 'text', 'readonly']]],
-  ['Information', [
-    ['changelog', '📍', 'changelog', 'news', 'readonly'],
-    ['ankuendigung', '🚩', 'ankündigung', 'news', 'readonly'],
-    ['tiktok', '🌷', 'tiktok', 'news', 'readonly'],
-    ['twitch', '🔴', 'twitch', 'news', 'readonly'],
-    ['giveaways', '🎁', 'giveaways', 'news', 'readonly'],
-    ['cctop', '❤️', 'cc-top', 'text', 'readonly'],
-    ['clan', '❗', `${CLAN}-clan`, 'text', 'readonly'],
-    ['faq', '❓', 'faq', 'forum']]],
-  ['Chats', [
-    ['chat', '🟥', 'chat', 'text'],
-    ['ideen', '♦️', 'ideen', 'forum'],
-    ['market', '⭕', 'market', 'text'],
-    ['trusted', '🔺', 'trusted-market', 'text', 'trusted'],
-    ['vouches', '⭐', 'vouches', 'text', 'readonly']]],
-  ['Team', [
-    ['suggestions', '🔒', 'preis-vorschläge', 'text', 'team'],
-    ['ticketlogs', '📁', 'ticket-logs', 'text', 'team'],
-    ['serverlog', '📋', 'server-log', 'text', 'team']]],
-  ['Tickets', [
-    ['support', '🎴', 'ticket-support', 'text', 'readonly'],
-    ['spawner', '💵', 'spawner-handel', 'text', 'readonly'],
-    ['berry', '🍓', 'berry-farm-ankauf', 'text', 'readonly'],
-    ['maparts', '🌷', 'maparts', 'forum'],
-    ['bewerbung', '⛩️', `${CLAN}-clan-bewerbung`, 'text', 'readonly'],
-    ['mapartticket', '🌷', 'mapart-tickets', 'text', 'readonly']]],
-  ['Voice', [
-    ['voice1', '🔊', 'Talk 1', 'voice'],
-    ['voice2', '🔊', 'Talk 2', 'voice'],
-    ['voiceclan', '🛡️', 'Clan Talk', 'voice', 'clan']]]
+    ['regeln', '🟣', 'regeln', 'text', 'readonly'],
+    ['welcome', '💜', 'welcome', 'text', 'readonly'],
+    ['ranks', '👑', 'ränge', 'text', 'readonly']]],
+  [category('💜 INFORMATION'), [
+    ['changelog', '🔮', 'changelog', 'news', 'readonly'],
+    ['ankuendigung', '🟪', 'ankündigung', 'news', 'readonly'],
+    ['tiktok', '🪻', 'tiktok', 'news', 'readonly'],
+    ['twitch', '👾', 'twitch', 'news', 'readonly'],
+    ['giveaways', '🍇', 'giveaways', 'news', 'readonly'],
+    ['cctop', '🌌', 'cc-top', 'text', 'readonly'],
+    ['clan', '😈', `${CLAN}-clan`, 'text', 'readonly'],
+    ['faq', '☂️', 'faq', 'forum']]],
+  [category('🔮 CHATS'), [
+    ['chat', '💜', 'chat', 'text'],
+    ['ideen', '🔮', 'ideen', 'forum'],
+    ['market', '🟪', 'market', 'text'],
+    ['trusted', '🟣', 'trusted-market', 'text', 'trusted'],
+    ['vouches', '🪻', 'vouches', 'text', 'readonly']]],
+  [category('🟣 TEAM'), [
+    ['suggestions', '🔮', 'preis-vorschläge', 'text', 'team'],
+    ['ticketlogs', '🟪', 'ticket-logs', 'text', 'team'],
+    ['serverlog', '🟣', 'server-log', 'text', 'team']]],
+  [category('🟪 TICKETS'), [
+    ['support', '💜', 'ticket-support', 'text', 'readonly'],
+    ['spawner', '👾', 'spawner-handel', 'text', 'readonly'],
+    ['berry', '🍇', 'berry-farm-ankauf', 'text', 'readonly'],
+    ['maparts', '🌌', 'maparts', 'forum'],
+    ['bewerbung', '😈', `${CLAN}-clan-bewerbung`, 'text', 'readonly'],
+    ['mapartticket', '🪻', 'mapart-tickets', 'text', 'readonly']]],
+  [category('🪻 VOICE'), [
+    ['voice1', '🟣', 'Talk 1', 'voice'],
+    ['voice2', '🟣', 'Talk 2', 'voice'],
+    ['voiceclan', '😈', 'Clan Talk', 'voice', 'clan']]]
 ];
 
 export const TICKETS = {
@@ -64,7 +71,7 @@ export const button = (id, label, style = ButtonStyle.Primary) =>
   new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style));
 export const embed = (title, text) => new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(text);
 
-export const channelName = (emoji, name, type) => type === 'voice' ? `${emoji} ${name}` : `${emoji}・${name}`;
+export const channelName = (emoji, name, type) => `${emoji}┃${name}`;
 
 // Diese Kanäle sieht man auch, bevor man die Regeln akzeptiert hat.
 const OPEN = ['regeln', 'welcome'];
@@ -118,6 +125,12 @@ export async function wipe(guild) {
   return { deleted, kept };
 }
 
+// Discord kann Text-Kanäle klein schreiben, das zählt nicht als Änderung.
+async function rename(channel, name) {
+  if (channel.name.toLowerCase() === name.toLowerCase()) return;
+  await channel.setName?.(name, 'Neues Design').catch(e => console.warn(`Umbenennen ${name}: ${e.message}`));
+}
+
 export async function setup(guild) {
   await guild.channels.fetch();
   await guild.roles.fetch();
@@ -130,22 +143,24 @@ export async function setup(guild) {
     forum: community ? ChannelType.GuildForum : ChannelType.GuildText };
   let created = 0;
   const made = {};
-  for (const [category, channels] of LAYOUT) {
+  for (const [title, channels] of LAYOUT) {
     let parent = null;
-    if (category) {
-      parent = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && c.name === category)
-        ?? await guild.channels.create({ name: category, type: ChannelType.GuildCategory });
+    if (title) {
+      parent = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && plain(c.name) === plain(title))
+        ?? await guild.channels.create({ name: title, type: ChannelType.GuildCategory });
+      await rename(parent, title);
     }
     for (const [key, emoji, name, type, mode] of channels) {
       const full = channelName(emoji, name, type);
-      let channel = guild.channels.cache.get(data.channels[key]) ?? guild.channels.cache.find(c => c.name === full);
+      let channel = guild.channels.cache.get(data.channels[key]) ?? guild.channels.cache.find(c => c.type !== ChannelType.GuildCategory && plain(c.name) === plain(name));
       if (!channel) {
         channel = await guild.channels.create({ name: full, type: types[type], parent: parent?.id,
           permissionOverwrites: overwrites(guild, mode, roles, key) });
         created++;
         made[key] = channel;
       } else {
-        // Auch vorhandene Kanäle bekommen die aktuellen Rechte.
+        // Auch vorhandene Kanäle bekommen das aktuelle Design und die aktuellen Rechte.
+        await rename(channel, full);
         await channel.permissionOverwrites?.set(overwrites(guild, mode, roles, key)).catch(e => console.warn(`Rechte ${full}: ${e.message}`));
       }
       data.channels[key] = channel.id;
