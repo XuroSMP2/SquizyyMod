@@ -7,49 +7,60 @@ import { ensureRoles, rankText } from './ranks.js';
 export const CLAN = process.env.CLAN_NAME || 'MRKET';
 export const COLOR = 0x9b5cff;
 
-// Lila Rahmen für alle Kategorien.
-export function category(title) { return `╭・${title}・╮`; }
+// Fette Unicode-Buchstaben: Discord erlaubt sie auch dort, wo normale Namen klein geschrieben werden.
+export const bold = text => [...text.normalize('NFC')].map(c => {
+  const n = c.codePointAt(0);
+  const base = n >= 65 && n <= 90 ? 0x1D5D4 - 65 : n >= 97 && n <= 122 ? 0x1D5EE - 97 : n >= 48 && n <= 57 ? 0x1D7EC - 48 : 0;
+  return base ? String.fromCodePoint(base + n) : c;
+}).join('');
 
-// Name ohne Verzierung, damit /setup Kanäle aus früheren Designs wiederfindet und umbenennt.
-export const plain = name => name.toLowerCase().replace(/[╭╮]/g, '').replace(/^.*?[・┃](?=.)/u, '').replace(/・$/, '')
-  .replace(/^[^\p{L}\p{N}]+/u, '').trim().replace(/\s+/g, '-');
+// Galaxy-Rahmen für alle Kategorien.
+export function category(title) {
+  const [, emoji = '✨', words = title] = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(title) ?? [];
+  return `✦ ━ ${emoji} ${bold(words.toUpperCase())} ━ ✦`;
+}
+
+// Name ohne Verzierung, damit Kanäle aus früheren Designs wiedergefunden werden.
+export const bare = name => name.replace(/\uFE0F/g, '').replace(/^.*?[・┃︱](?=.)/u, '').normalize('NFKC')
+  .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+export const plain = name => bare(name).toLowerCase().replace(/\s+/g, '-');
 
 // [Schlüssel, Emoji, Name, Art, Zusatz]
 export const LAYOUT = [
   [null, [
-    ['regeln', '🟣', 'regeln', 'text', 'readonly'],
-    ['welcome', '💜', 'welcome', 'text', 'readonly'],
-    ['ranks', '👑', 'ränge', 'text', 'readonly']]],
-  [category('💜 INFORMATION'), [
-    ['changelog', '🔮', 'changelog', 'news', 'readonly'],
-    ['ankuendigung', '🟪', 'ankündigung', 'news', 'readonly'],
+    ['regeln', '🪐', 'regeln', 'text', 'readonly'],
+    ['welcome', '🌠', 'welcome', 'text', 'readonly'],
+    ['ranks', '💫', 'ränge', 'text', 'readonly']]],
+  [category('🌌 Information'), [
+    ['changelog', '☄️', 'changelog', 'news', 'readonly'],
+    ['ankuendigung', '🔮', 'ankündigung', 'news', 'readonly'],
     ['tiktok', '🪻', 'tiktok', 'news', 'readonly'],
     ['twitch', '👾', 'twitch', 'news', 'readonly'],
-    ['giveaways', '🍇', 'giveaways', 'news', 'readonly'],
+    ['giveaways', '✨', 'giveaways', 'news', 'readonly'],
     ['cctop', '🌌', 'cc-top', 'text', 'readonly'],
-    ['clan', '😈', `${CLAN}-clan`, 'text', 'readonly'],
-    ['faq', '☂️', 'faq', 'forum']]],
-  [category('🔮 CHATS'), [
+    ['clan', '🛸', `${CLAN}-clan`, 'text', 'readonly'],
+    ['faq', '🌙', 'faq', 'forum']]],
+  [category('🪐 Chats'), [
     ['chat', '💜', 'chat', 'text'],
     ['ideen', '🔮', 'ideen', 'forum'],
     ['market', '🟪', 'market', 'text'],
-    ['trusted', '🟣', 'trusted-market', 'text', 'trusted'],
-    ['vouches', '🪻', 'vouches', 'text', 'readonly']]],
-  [category('🟣 TEAM'), [
-    ['suggestions', '🔮', 'preis-vorschläge', 'text', 'team'],
-    ['ticketlogs', '🟪', 'ticket-logs', 'text', 'team'],
-    ['serverlog', '🟣', 'server-log', 'text', 'team']]],
-  [category('🟪 TICKETS'), [
+    ['trusted', '💎', 'trusted-market', 'text', 'trusted'],
+    ['vouches', '🌟', 'vouches', 'text', 'readonly']]],
+  [category('🛰️ Team'), [
+    ['suggestions', '🔭', 'preis-vorschläge', 'text', 'team'],
+    ['ticketlogs', '🗂️', 'ticket-logs', 'text', 'team'],
+    ['serverlog', '🛰️', 'server-log', 'text', 'team']]],
+  [category('☄️ Tickets'), [
     ['support', '💜', 'ticket-support', 'text', 'readonly'],
     ['spawner', '👾', 'spawner-handel', 'text', 'readonly'],
     ['berry', '🍇', 'berry-farm-ankauf', 'text', 'readonly'],
     ['maparts', '🌌', 'maparts', 'forum'],
-    ['bewerbung', '😈', `${CLAN}-clan-bewerbung`, 'text', 'readonly'],
-    ['mapartticket', '🪻', 'mapart-tickets', 'text', 'readonly']]],
-  [category('🪻 VOICE'), [
-    ['voice1', '🟣', 'Talk 1', 'voice'],
-    ['voice2', '🟣', 'Talk 2', 'voice'],
-    ['voiceclan', '😈', 'Clan Talk', 'voice', 'clan']]]
+    ['bewerbung', '🛸', `${CLAN}-clan-bewerbung`, 'text', 'readonly'],
+    ['mapartticket', '🪐', 'mapart-tickets', 'text', 'readonly']]],
+  [category('🌙 Voice'), [
+    ['voice1', '🌙', 'Talk 1', 'voice'],
+    ['voice2', '🌙', 'Talk 2', 'voice'],
+    ['voiceclan', '🛸', 'Clan Talk', 'voice', 'clan']]]
 ];
 
 export const TICKETS = {
@@ -71,7 +82,7 @@ export const button = (id, label, style = ButtonStyle.Primary) =>
   new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style));
 export const embed = (title, text) => new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(text);
 
-export const channelName = (emoji, name, type) => `${emoji}┃${name}`;
+export const channelName = (emoji, name) => `${emoji}︱${bold(name)}`;
 
 // Diese Kanäle sieht man auch, bevor man die Regeln akzeptiert hat.
 const OPEN = ['regeln', 'welcome'];
@@ -125,10 +136,39 @@ export async function wipe(guild) {
   return { deleted, kept };
 }
 
-// Discord kann Text-Kanäle klein schreiben, das zählt nicht als Änderung.
-async function rename(channel, name) {
-  if (channel.name.toLowerCase() === name.toLowerCase()) return;
-  await channel.setName?.(name, 'Neues Design').catch(e => console.warn(`Umbenennen ${name}: ${e.message}`));
+// Gewünschter Name für einen beliebigen Kanal oder eine Kategorie. null = in Ruhe lassen.
+export function styled(channel) {
+  // Offene Tickets und Threads behalten ihren Namen.
+  if (channel.isThread?.() || channel.topic?.startsWith('ticket:')) return null;
+  const core = bare(channel.name);
+  if (!core) return null;
+  const emoji = /\p{Extended_Pictographic}\uFE0F?/u.exec(channel.name)?.[0];
+  if (channel.type === ChannelType.GuildCategory) {
+    const known = [...LAYOUT.map(([title]) => title).filter(Boolean), category('🎫 Offene Tickets')].find(t => plain(t) === plain(channel.name));
+    return known ?? category(`${emoji ?? '✨'} ${core}`);
+  }
+  const all = LAYOUT.flatMap(([, channels]) => channels);
+  const known = all.find(([key]) => data.channels[key] === channel.id) ?? all.find(([, , name]) => plain(name) === plain(channel.name));
+  return known ? channelName(known[1], known[2]) : channelName(emoji ?? '✨', core);
+}
+
+// Benennt jeden Kanal und jede Kategorie des Servers ins aktuelle Design um.
+export async function restyle(guild) {
+  const result = { renamed: 0, waiting: 0, failed: [] };
+  const same = name => name.replace(/\uFE0F/g, '').toLowerCase();
+  for (const channel of [...(await guild.channels.fetch()).values()]) {
+    const name = channel && styled(channel);
+    if (!name || same(name) === same(channel.name)) continue;
+    // Discord bremst häufiges Umbenennen. Dann nicht warten, die Änderung läuft im Hintergrund weiter.
+    let timer;
+    const outcome = await Promise.race([
+      Promise.resolve(channel.setName?.(name, 'Neues Design')).then(() => 'renamed', e => (console.warn(`Umbenennen ${channel.name}: ${e.message}`), 'failed')),
+      new Promise(done => { timer = setTimeout(done, 6000, 'waiting'); })]);
+    clearTimeout(timer);
+    if (outcome === 'failed') result.failed.push(channel.name);
+    else result[outcome]++;
+  }
+  return result;
 }
 
 export async function setup(guild) {
@@ -148,7 +188,6 @@ export async function setup(guild) {
     if (title) {
       parent = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && plain(c.name) === plain(title))
         ?? await guild.channels.create({ name: title, type: ChannelType.GuildCategory });
-      await rename(parent, title);
     }
     for (const [key, emoji, name, type, mode] of channels) {
       const full = channelName(emoji, name, type);
@@ -160,13 +199,13 @@ export async function setup(guild) {
         made[key] = channel;
       } else {
         // Auch vorhandene Kanäle bekommen das aktuelle Design und die aktuellen Rechte.
-        await rename(channel, full);
         await channel.permissionOverwrites?.set(overwrites(guild, mode, roles, key)).catch(e => console.warn(`Rechte ${full}: ${e.message}`));
       }
       data.channels[key] = channel.id;
       save();
     }
   }
+  const names = await restyle(guild);
   // Startnachrichten nur in neu angelegte Kanäle.
   // Regeln samt Knopf werden bei jedem /setup aktualisiert.
   const rulesChannel = guild.channels.cache.get(data.channels.regeln);
@@ -191,5 +230,5 @@ export async function setup(guild) {
     if (old) await old.edit(card);
     else { data.rankBoard = (await channel.send(card)).id; save(); }
   }
-  return { created, community, restored };
+  return { created, community, restored, names };
 }

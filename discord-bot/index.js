@@ -2,8 +2,8 @@ import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { watch } from './extras.js';
 import { forget, remember, restore } from './keep.js';
 import { commands, endGiveaways, handle } from './bot.js';
-import { embed } from './setup.js';
-import { data } from './store.js';
+import { embed, restyle } from './setup.js';
+import { data, save } from './store.js';
 import { checkTwitch } from './twitch.js';
 import { startApi } from './api.js';
 import { seedSpawners, updateSpawnerBoard } from './spawner.js';
@@ -50,6 +50,12 @@ async function start(members = true, content = true) {
     console.log(`Online als ${client.user.tag} auf ${guild.name}`);
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
     seedSpawners();
+    // Ein neues Design einmal von selbst übernehmen, ohne auf /setup zu warten.
+    if (data.design !== 2) restyle(guild).then(r => {
+      console.log(`Design: ${r.renamed} umbenannt, ${r.waiting} warten, nicht möglich: ${r.failed.join(', ') || 'keine'}`);
+      data.design = 2;
+      save();
+    }).catch(e => console.error(e.message));
     await updateSpawnerBoard(guild).catch(e => console.error(e.message));
     every(5 * 60_000, () => updateFarmBoard(guild));
     every(3_600_000, () => postSuggestion(guild));

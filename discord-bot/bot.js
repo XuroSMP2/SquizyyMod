@@ -143,6 +143,9 @@ async function runSetup(i, mode) {
     if (Object.keys(data.prices).length) await updateBoard(i.guild);
     const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
       + (r.restored ? `\n${r.restored} ${r.restored === 1 ? 'Person hat' : 'Personen haben'} fehlende Ränge zurückbekommen.` : '')
+      + (r.names.renamed ? `\n${r.names.renamed} Namen neu gestaltet.` : '')
+      + (r.names.waiting ? `\n${r.names.waiting} Namen ändert Discord erst in ein paar Minuten.` : '')
+      + (r.names.failed.length ? `\nNicht umbenannt (Bot fehlt das Recht): ${r.names.failed.join(', ').slice(0, 800)}` : '')
       + (removed?.kept ? `\n${removed.kept} Kanäle ließ Discord nicht löschen.` : '')
       + (failed.length ? `\nNicht gesetzt, bitte selbst einstellen: ${failed.join(', ')}.` : '')
       + (r.community ? '' : '\nKein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.');
