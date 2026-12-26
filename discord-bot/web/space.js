@@ -29,7 +29,30 @@
       t < .25 ? '#ffd9f6' : random() < .5 ? '#b07cff' : random() < .5 ? '#ff6fd8' : '#6f9bff', (1 - t * .75) * (.35 + random() * .65));
   }
 
+  // Staubband und helle Knoten geben den Armen Tiefe.
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 90; i++) {
+    const t = .12 + random() * .8, angle = (i % 3) * Math.PI * 2 / 3 + t * 5.2 + (random() - .5) * .3;
+    const x = mid + Math.cos(angle) * t * mid * .95, y = mid + Math.sin(angle) * t * mid * .95, r = 14 + random() * 46;
+    const cloud = c.createRadialGradient(x, y, 0, x, y, r);
+    cloud.addColorStop(0, ['#ff6fd833', '#7b5cff3a', '#3fa9ff2c'][i % 3]); cloud.addColorStop(1, '#00000000');
+    c.globalAlpha = 1; c.fillStyle = cloud; c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // Wenige große Sterne mit Strahlen, die langsam funkeln.
+  function twinkle() {
+    const t = document.getElementById('twinkle');
+    t.width = innerWidth; t.height = innerHeight;
+    const g = t.getContext('2d');
+    for (let i = 0; i < innerWidth / 45; i++) {
+      const x = random() * t.width, y = random() * t.height, r = 3 + random() * 6;
+      g.fillStyle = ['#ffffff', '#d9c2ff', '#ffc2ef'][i % 3];
+      g.fillRect(x - r, y, r * 2 + 1, 1); g.fillRect(x, y - r, 1, r * 2 + 1); g.fillRect(x - 1, y - 1, 3, 3);
+    }
+  }
+
   sky();
+  twinkle();
   let width = innerWidth;
-  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; sky(); } });
+  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; sky(); twinkle(); } });
 })();

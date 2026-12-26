@@ -19,6 +19,7 @@
 | `DISCORD_TOKEN` | ja | Bot-Token |
 | `GUILD_ID` | ja | Server-ID (Discord-Entwicklermodus an, Rechtsklick auf den Server) |
 | `CLAN_NAME` | | Standard `mrket` |
+| `IMPRINT_NAME`, `IMPRINT_ADDRESS`, `IMPRINT_EMAIL` | | Angaben für das Impressum der Website |
 | `DISCORD_INVITE` | | Standard: `https://discord.gg/EewHrmQJQ9` |
 | `TWITCH_CHANNELS` | | Namen mit Komma, der erste erscheint in der Mod |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | für Live-Meldungen | https://dev.twitch.tv/console/apps |

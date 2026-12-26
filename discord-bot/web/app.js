@@ -125,7 +125,27 @@ const views = {
   }
 };
 
-const current = () => Object.hasOwn(TABS, location.hash.slice(1)) ? location.hash.slice(1) : 'start';
+// Rechtliches. Die Angaben zum Betreiber kommen aus Variablen bei Railway.
+let owner = {};
+const text = (heading, ...parts) => el('article', 'panel text', el('h2', '', heading),
+  ...parts.map(p => Array.isArray(p) ? el('h3', '', p[0]) : el('p', '', p)));
+const legal = {
+  impressum: () => owner.name && owner.address && owner.email
+    ? text('Impressum', ['Betreiber dieser Seite'], owner.name, owner.address, ['Kontakt'], owner.email)
+    : text('Impressum', 'Die Angaben zum Betreiber werden noch ergänzt. Bis dahin erreichst du uns im Discord.'),
+  datenschutz: () => text('Datenschutz',
+    ['Cookie und Speicher'], 'Nach dem Anmelden setzen wir ein Cookie mit deinem Minecraft-Namen, gültig 30 Tage. Beim Abmelden wird es gelöscht. Dein Browser merkt sich außerdem, dass du den Cookie-Hinweis bestätigt hast. Kein Tracking, keine Werbung.',
+    ['Anmeldung mit der Mod'], 'Name und Code werden zur Prüfung an den Mod-Server (Netlify) geschickt. Diese Seite speichert den Code nicht. Gegen Code-Raten merkt sich der Server deine IP-Adresse kurz im Arbeitsspeicher.',
+    ['Discord-Bot'], 'Der Bot speichert, was er für seine Aufgaben braucht: Discord-ID, verknüpfter Minecraft-Name, Ränge, Bewertungen und Giveaway-Teilnahmen. Ticket-Verläufe werden in einem Team-Kanal abgelegt.',
+    ['Hosting und Daten'], 'Die Seite läuft bei Railway, das dabei Verbindungsdaten wie die IP-Adresse verarbeitet. Die Marktdaten mit Spielernamen stammen aus GamerYTOG/nexosmp-stats auf GitHub.',
+    ['Deine Rechte'], 'Du kannst Auskunft über deine Daten oder ihre Löschung verlangen. Schreib uns dafür im Discord ein Ticket oder nutze den Kontakt im Impressum.'),
+  bedingungen: () => text('Nutzungsbedingungen',
+    'Nexo Market ist eine kostenlose Fanseite. Sie gehört weder zu Mojang oder Microsoft noch zum NexoSMP-Server.',
+    ['Preise'], 'Alle Preise sind Spielgeld im Spiel und ohne Gewähr. Sie können veraltet oder falsch sein. Ein Handel kommt nur zwischen den Spielern zustande.',
+    ['Dein Konto'], 'Melde dich nur mit deinem eigenen Namen an und gib deinen Code niemandem.',
+    ['Fairness'], 'Die Seite nicht überlasten, nicht angreifen und nicht zum Betrügen nutzen. Bei Verstößen können wir den Zugang sperren.')
+};
+const current = () => [TABS, legal].some(set => Object.hasOwn(set, location.hash.slice(1))) ? location.hash.slice(1) : 'start';
 function render() {
   const tab = current();
   $('tabs').replaceChildren(...Object.entries(TABS).map(([key, label]) => {
@@ -134,7 +154,10 @@ function render() {
     if (key === tab) a.setAttribute('aria-current', 'page');
     return a;
   }));
-  if (data) $('view').replaceChildren(views[tab]());
+  $('status').hidden = Object.hasOwn(legal, tab);
+  if (legal[tab]) $('view').replaceChildren(legal[tab]());
+  else if (data) $('view').replaceChildren(views[tab]());
+  else $('view').replaceChildren();
 }
 
 async function load() {
@@ -144,7 +167,7 @@ async function load() {
     data = await r.json();
     $('status').textContent = `Stand ${new Date(data.updated).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, ${num(data.auctions.length)} Auktionen, ${num(data.orders.length)} Aufträge, ${num(data.players)} Spieler`;
     $('discord').hidden = !data.invite;
-    if (data.invite) $('discord').href = data.invite;
+    if (data.invite) $('discord').href = $('footDiscord').href = data.invite;
     render();
   } catch { $('status').textContent = 'Marktdaten gerade nicht erreichbar. Neuer Versuch in einer Minute.'; }
 }
@@ -185,7 +208,8 @@ $('cookies').querySelector('button').onclick = () => {
   try { localStorage.setItem('cookies', 'ok'); } catch {}
 };
 $('search').oninput = render;
-addEventListener('hashchange', render);
+addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+fetch('/api/legal').then(r => r.json()).then(r => { owner = r; render(); }).catch(() => {});
 render();
 load();
 setInterval(() => { if (!document.hidden) load(); }, 60000);
