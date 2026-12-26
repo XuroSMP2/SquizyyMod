@@ -331,7 +331,7 @@ public class MenuScreen extends Screen {
             String id = ids.get(scroll + i);
             ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id)));
             int y = top + 46 + i * 20;
-            Ui.round(g, cx, y, cw - 6, 18, 0xFF1C1C2C);
+            Ui.round(g, cx, y, cw - 6, 18, Ui.tone(0xFF1C1C2C));
             g.renderItem(stack, cx + 3, y + 1);
             String name = stack.isEmpty() ? id : stack.getHoverName().getString();
             g.drawString(font, font.plainSubstrByWidth(name, cw - 170), cx + 24, y + 5, WHITE);
@@ -408,8 +408,9 @@ public class MenuScreen extends Screen {
         scroll = Math.min(scroll, Math.max(0, list.size() - rows));
         for (int i = 0; i < rows && scroll + i < list.size(); i++) {
             int y = top + 88 + i * 14;
-            Ui.round(g, cx, y, cw - 6, 13, (scroll + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724);
-            g.drawString(font, font.plainSubstrByWidth(list.get(scroll + i), cw - 16), cx + 5, y + 3, WHITE);
+            Ui.round(g, cx, y, cw - 6, 13, Ui.tone((scroll + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
+            Ui.planet(g, cx + 6, y + 3, list.get(scroll + i).split(":")[0]);
+            g.drawString(font, font.plainSubstrByWidth(list.get(scroll + i), cw - 28), cx + 18, y + 3, WHITE);
         }
         scrollbar(g, top + 88, rows * 14, list.size(), rows, scroll);
     }
@@ -446,7 +447,8 @@ public class MenuScreen extends Screen {
         Ui.round(g, left - 3, top - 3, w + 6, h + 6, (Ui.a() & 0xFFFFFF) | 0x30000000);
         Ui.round(g, left - 1, top - 1, w + 2, h + 2, Ui.a());
         Ui.round(g, left, top, w, h, 0xFA0E0E18);
-        g.fill(left, top + 27, left + 96, top + h - 2, 0xFF141422);
+        if (Ui.galaxy()) Ui.space(g, left + 1, top + 2, w - 2, h - 4);
+        g.fill(left, top + 27, left + 96, top + h - 2, Ui.tone(0xFF141422));
         g.fillGradient(left + 96, top + 27, left + w, top + 90, (Ui.a() & 0xFFFFFF) | 0x28000000, 0x00000000);
         Ui.gradient(g, left + 2, top + 26, w - 4, 2);
         g.drawString(font, "§l✦ SQUIZYYMOD", left + 9, top + 6, Ui.a());
@@ -467,7 +469,7 @@ public class MenuScreen extends Screen {
             Btn b = buttons.get(i);
             boolean hover = b.hit(mouseX, mouseY, i < TABS.length ? step : 19);
             if (i < TABS.length) {
-                if (hover && !b.selected()) Ui.round(g, b.x(), b.y(), b.w(), step, 0xFF25253A);
+                if (hover && !b.selected()) Ui.round(g, b.x(), b.y(), b.w(), step, Ui.tone(0xFF25253A));
                 int shift = hover && !b.selected() ? 2 : 0;
                 float size = Math.min(16, step - 1) / 16f;
                 g.pose().pushMatrix();
@@ -477,14 +479,14 @@ public class MenuScreen extends Screen {
                 g.pose().popMatrix();
                 g.drawString(font, b.label(), b.x() + 23 + shift, b.y() + (step - 7) / 2, b.selected() || hover ? WHITE : GRAY);
             } else {
-                Ui.round(g, b.x(), b.y(), b.w(), 19, hover ? Ui.a() : 0xFF2C2C44);
+                Ui.round(g, b.x(), b.y(), b.w(), 19, hover ? Ui.a() : Ui.tone(0xFF2C2C44));
                 if (!hover) g.fill(b.x() + 3, b.y() + 17, b.x() + b.w() - 3, b.y() + 18, Ui.b());
                 g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + 5, WHITE);
             }
         }
         for (EditBox box : boxes) {
-            Ui.round(g, box.getX() - 7, box.getY() - 6, box.getWidth() + 14, 20, box.isFocused() ? Ui.a() : 0xFF35354F);
-            Ui.round(g, box.getX() - 6, box.getY() - 5, box.getWidth() + 12, 18, 0xFF181828);
+            Ui.round(g, box.getX() - 7, box.getY() - 6, box.getWidth() + 14, 20, box.isFocused() ? Ui.a() : Ui.tone(0xFF35354F));
+            Ui.round(g, box.getX() - 6, box.getY() - 5, box.getWidth() + 12, 18, Ui.tone(0xFF181828));
         }
         super.render(g, mouseX, mouseY, delta);
         content(g);
@@ -510,7 +512,7 @@ public class MenuScreen extends Screen {
         int start = tab == 5 || tab == 6 ? max - scroll : scroll;
         for (int i = 0; i < rows && start + i < list.size(); i++) {
             int y = top + 34 + i * 14;
-            Ui.round(g, cx, y, cw - 6, 13, (start + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724);
+            Ui.round(g, cx, y, cw - 6, 13, Ui.tone((start + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
             g.drawString(font, font.plainSubstrByWidth(list.get(start + i), cw - 16), cx + 5, y + 3, WHITE);
         }
         scrollbar(g, top + 34, rows * 14, list.size(), rows, start);
