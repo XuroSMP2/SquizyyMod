@@ -3,6 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ChannelType, MessageFlags, PermissionF
 import { data, save } from './store.js';
 import { CLAN, TICKETS, button, category, embed, plain, setup } from './setup.js';
 import { ROLES, findRole } from './ranks.js';
+import { amountForm, isOrder, orderSummary, spawnerPicker } from './order.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
@@ -121,7 +122,7 @@ async function openTicket(i, key, details) {
         { id: i.client.user.id, allow: access }, ...staff.map(role => ({ id: role.id, allow: access }))]
     });
     await channel.send({ content: `${i.user} ${staff.join(' ')}`, allowedMentions: { users: [i.user.id], roles: staff.map(role => role.id) },
-      embeds: [embed(`🎫 ${title}`, 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
+      embeds: [embed(`🎫 ${title}`, isOrder(key) && details ? 'Deine Bestellung steht unten. Das Team meldet sich.' : 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
     await i.editReply(`Dein Ticket: ${channel}`);
   } finally { opening.delete(tag); }
 }
@@ -152,7 +153,16 @@ async function runSetup(i) {
 async function onButton(i) {
   const [kind, key] = i.customId.split(':');
   // Das Formular muss die erste Antwort auf den Klick sein.
-  if (kind === 'ticket') return key === 'bewerbung' ? i.showModal(applicationForm()) : openTicket(i, key);
+  if (kind === 'ticket') {
+    if (isOrder(key)) {
+      // Wer schon ein Ticket hat, soll das Formular nicht umsonst ausfüllen.
+      const existing = i.guild.channels.cache.find(c => c.topic === `ticket:${key}:${i.user.id}`);
+      if (existing) return whisper(i, `Du hast schon ein Ticket: ${existing}`);
+      const picker = spawnerPicker(key);
+      if (picker) return i.reply(picker);
+    }
+    return key === 'bewerbung' ? i.showModal(applicationForm()) : openTicket(i, key);
+  }
   if (kind === 'panel') return openTicket(i, key);
   if (kind === 'verify') {
     const role = findRole(i.guild, 'member');
@@ -312,7 +322,13 @@ export async function handle(i) {
     }
     if (i.isChatInputCommand()) return await onCommand(i);
     if (i.isButton()) return await onButton(i);
+    if (i.isStringSelectMenu?.() && i.customId.startsWith('order:')) return await i.showModal(amountForm(i.customId.split(':')[1], i.values));
     if (i.isModalSubmit() && i.customId === 'bewerbung') return await openTicket(i, 'bewerbung', applicationCard(i));
+    if (i.isModalSubmit() && i.customId.startsWith('order:')) {
+      const kind = i.customId.split(':')[1];
+      const { card, error } = orderSummary(kind, i.fields.fields);
+      return error ? await whisper(i, error) : await openTicket(i, kind, card);
+    }
   } catch (e) {
     console.error(e);
     const content = e.code === 50013 ? 'Mir fehlen Rechte. Zieh die Bot-Rolle in den Server-Einstellungen nach oben.' : 'Das hat nicht geklappt. Details stehen im Railway-Log.';
