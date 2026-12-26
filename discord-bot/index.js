@@ -1,5 +1,6 @@
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { watch } from './extras.js';
+import { forget, remember, restore } from './keep.js';
 import { commands, endGiveaways, handle } from './bot.js';
 import { embed } from './setup.js';
 import { data } from './store.js';
@@ -18,11 +19,16 @@ startApi(PORT);
 // Privilegierte Intents müssen im Developer Portal an sein. Fehlt einer, läuft der Bot mit weniger weiter.
 async function start(members = true, content = true) {
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages,
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildModeration,
       ...(members ? [GatewayIntentBits.GuildMembers] : []), ...(content ? [GatewayIntentBits.MessageContent] : [])],
     partials: [Partials.GuildMember]
   });
   watch(client, Events);
+  client.on(Events.GuildMemberUpdate, (before, after) => remember(after));
+  client.on(Events.GuildMemberRemove, remember);
+  client.on(Events.GuildMemberAdd, restore);
+  // Gebannte fangen von vorn an.
+  client.on(Events.GuildBanAdd, ban => { if (ban.guild.id === GUILD_ID) forget(ban.user.id); });
   client.on(Events.InteractionCreate, handle);
   client.on(Events.Error, console.error);
   client.on(Events.GuildMemberAdd, member => {
@@ -36,7 +42,10 @@ async function start(members = true, content = true) {
     await guild.commands.set(commands);
     await guild.channels.fetch();
     // Mitglieder zwischenspeichern, damit das Log Rollenänderungen erkennt.
-    if (members) await guild.members.fetch().catch(e => console.warn(e.message));
+    if (members) await guild.members.fetch().then(async all => {
+      await guild.roles.fetch();
+      all.forEach(remember);
+    }).catch(e => console.warn(e.message));
     console.log(`Online als ${client.user.tag} auf ${guild.name}`);
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
     seedSpawners();
