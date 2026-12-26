@@ -33,6 +33,14 @@ function slot(item) {
   e.setAttribute('aria-hidden', 'true');
   return e;
 }
+// Jeder Spawner bekommt seinen eigenen Planeten, Farbe und Ring hängen am Namen.
+function planet(name) {
+  const h = [...name].reduce((n, c) => (n * 37 + c.charCodeAt(0)) % 997, 7);
+  const e = el('i', 'planet' + (h % 3 ? '' : ' ringed'));
+  e.style.setProperty('--hue', h % 360);
+  e.setAttribute('aria-hidden', 'true');
+  return e;
+}
 // Items mit den meisten Angeboten und Aufträgen.
 function popular() {
   const count = {};
@@ -59,9 +67,12 @@ const views = {
       a.href = '#' + link;
       return a;
     };
-    const spawners = data.spawners.filter(s => matches(s.name)).map(s => el('li', '', el('b', '', s.name),
+    const spawners = data.spawners.filter(s => matches(s.name)).map(s => el('li', '', el('b', '', planet(s.name), s.name),
       el('span', 'up', s.buy || '–'), el('span', 'down', s.sell || '–')));
-    return el('div', 'start',
+    const hero = el('section', 'hero', el('h1', '', 'Nexo Market'), el('p', '', 'Alle Preise, Auktionen und Spawner deiner Galaxie.'),
+      el('div', 'actions', Object.assign(el('a', 'button', 'Spawner-Preise'), { href: '#spawner' }),
+        Object.assign(el('a', 'button ghost', 'Flips finden'), { href: '#flips' })));
+    return el('div', 'start', ...($('search').value ? [] : [hero]),
       el('h2', '', 'Gefragte Items'), chips.length ? el('div', 'chips', ...chips) : empty(),
       el('div', 'stats', stat('Auktionen', data.auctions.length, 'auktionen'), stat('Aufträge', data.orders.length, 'auftraege'),
         stat('Spieler', data.players, 'top'), stat('Clans', data.clans.length, 'clans')),
@@ -77,7 +88,7 @@ const views = {
     const list = data.spawners.filter(s => matches(s.name));
     if (!list.length) return empty();
     const price = (label, value, className) => el('div', 'price ' + className, el('span', '', label), el('b', '', value || '–'));
-    return el('div', 'board', ...list.map(s => el('article', '', el('h2', '', s.name), price('Wir kaufen', s.buy, 'buy'), price('Wir verkaufen', s.sell, 'sell'))));
+    return el('div', 'board', ...list.map(s => el('article', '', planet(s.name), el('h2', '', s.name), price('Wir kaufen', s.buy, 'buy'), price('Wir verkaufen', s.sell, 'sell'))));
   },
   auktionen: () => table(data.auctions.filter(a => matches(title(a.item), a.title ?? '', a.seller)), [
     ['Item', a => a.title ? `${a.title} (${title(a.item)})` : title(a.item)], ['Menge', a => num(a.amount), 'num'],

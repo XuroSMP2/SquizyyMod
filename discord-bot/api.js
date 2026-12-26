@@ -27,6 +27,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/space.js': ['space.js', 'text/javascript; charset=utf-8'],
   '/font.woff2': ['jersey-15-latin-400-normal.woff2', 'font/woff2'],
   '/font-license.txt': ['jersey-15-LICENSE.txt', 'text/plain; charset=utf-8']
 };

@@ -73,3 +73,39 @@ footer{padding-top:0;padding-bottom:30px;color:var(--soft);font-size:13px}
   .feed .amount,.feed .who{display:none}
   .ticker li{grid-template-columns:1fr 80px 90px}
 }
+
+/* ---------- Galaxie ---------- */
+:root{--ink:#06051a;--panel:rgb(22 16 52/.72);--side:rgb(12 9 34/.82);--line:rgb(150 120 255/.22);--text:#f3efff;--soft:#aaa3cf;--accent:#b07cff;--nova:#ff6fd8}
+html{background:var(--ink)}
+body{background:transparent}
+.space{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:radial-gradient(60% 50% at 85% 10%,#3a1570aa,transparent 70%),radial-gradient(55% 60% at 10% 90%,#14307caa,transparent 70%),radial-gradient(40% 35% at 55% 60%,#6a135c55,transparent 70%),var(--ink)}
+#stars{position:absolute;inset:0;width:100%;height:100%}
+#galaxy{position:absolute;width:min(1100px,130vmax);aspect-ratio:1;right:-30vmin;top:-38vmin;opacity:.75;animation:spin 240s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+aside,.panel,.stat,.board article,.scroll,.chip,#search{backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:9px}
+.logo{width:26px;height:26px;flex:none;border-radius:50%;background:radial-gradient(circle,#fff 0 14%,#ff9be6 26%,transparent 34%),conic-gradient(#b07cff,#1b0f45 30%,#ff6fd8 55%,#1b0f45 80%,#b07cff);box-shadow:0 0 14px #b07cffaa}
+.brand span{color:var(--nova)}
+nav a[aria-current]{background:linear-gradient(90deg,#4b23a8cc,#7a1f7d55);box-shadow:inset 3px 0 var(--nova)}
+.button{background:linear-gradient(120deg,var(--accent),var(--nova));color:#16062e;box-shadow:0 0 18px #b07cff66}
+.button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
+.hero{padding:34px 0 42px}
+.hero h1{margin:0;font:400 clamp(58px,11vw,128px)/.92 var(--pixel);letter-spacing:2px;text-shadow:0 0 26px #b07cffcc,4px 4px 0 #3b1784}
+.hero p{margin:14px 0 20px;font-size:18px;color:#d9d0ff;max-width:44ch}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.panel,.board article,.scroll{box-shadow:0 10px 34px #02010c88}
+.board article,.scroll{border-color:var(--line);border-radius:14px}
+.stat{border-left-color:var(--nova)}
+.stat:hover,.board article:hover{border-color:var(--accent);box-shadow:0 0 26px #b07cff55}
+tbody tr:hover{background:#3a2a7a66}
+/* Planeten */
+.planet{display:inline-block;position:relative;flex:none;width:18px;height:18px;border-radius:50%;margin-right:10px;vertical-align:-3px;
+  background:repeating-linear-gradient(160deg,transparent 0 12%,#ffffff22 12% 19%),radial-gradient(circle at 32% 28%,hsl(var(--hue) 95% 82%),hsl(var(--hue) 75% 52%) 42%,hsl(calc(var(--hue) + 40) 65% 16%) 78%);
+  box-shadow:0 0 12px hsl(var(--hue) 90% 60%/.55)}
+.planet.ringed::after{content:'';position:absolute;left:-34%;right:-34%;top:38%;bottom:30%;border:solid hsl(var(--hue) 80% 82%/.85);border-width:0 2px 2px;border-radius:50%;transform:rotate(-18deg)}
+.board article .planet{width:66px;height:66px;margin:6px 0 12px 14px}
+.board article .planet.ringed::after{border-width:0 4px 4px}
+@media(prefers-reduced-motion:reduce){#galaxy{animation:none}}
+@media(max-width:760px){.hero{padding:14px 0 24px}#galaxy{top:-20vmin;right:-55vmin}}
+.brand{font-size:29px;padding-left:6px;padding-right:0}
