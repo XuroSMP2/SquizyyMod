@@ -5,7 +5,7 @@
 2. Unter **Bot**: **Reset Token** und kopieren. Niemals auf GitHub hochladen.
 3. Dort **Server Members Intent** und **Message Content Intent** einschalten (Willkommen, Logs, Ticket-Protokolle).
 4. Unter **OAuth2 → URL Generator**: `bot` und `applications.commands` wählen, als Bot-Recht **Administrator**, Link öffnen und den Bot einladen.
-   (Wer weniger Rechte geben will: Kanäle verwalten, Rollen verwalten, Nicknames verwalten, Nachrichten senden, Links einbetten, Verlauf lesen, Verbinden, Threads erstellen.)
+   (Wer weniger Rechte geben will: Kanäle verwalten, Rollen verwalten, Nicknames verwalten, Nachrichten senden, Links einbetten, Verlauf lesen, Verbinden, Mitglieder verschieben, Threads erstellen.)
 
 ## 2. Railway
 1. **New Project → Deploy from GitHub repo** → `XuroSMP2/SquizyyMod`.

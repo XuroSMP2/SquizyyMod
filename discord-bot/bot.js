@@ -8,6 +8,7 @@ import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } fro
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
 import { allowed, checkCode } from './verify.js';
+import { voicePanel } from './voice.js';
 import { ingame, joinForm, setIngameNick } from './nick.js';
 import { farmCard, farmForm, updateFarmBoard } from './farm.js';
 import { market } from './market.js';
@@ -152,6 +153,7 @@ async function runSetup(i) {
 
 async function onButton(i) {
   const [kind, key] = i.customId.split(':');
+  if (kind === 'voice') return voicePanel(i);
   // Das Formular muss die erste Antwort auf den Klick sein.
   if (kind === 'ticket') {
     if (isOrder(key) || key === 'berry') {
@@ -327,6 +329,7 @@ export async function handle(i) {
     if (i.isChatInputCommand()) return await onCommand(i);
     if (i.isButton()) return await onButton(i);
     if (i.isStringSelectMenu?.() && i.customId.startsWith('order:')) return await i.showModal(amountForm(i.customId.split(':')[1], i.values));
+    if ((i.isModalSubmit() || i.isUserSelectMenu?.()) && i.customId.startsWith('voice:')) return await voicePanel(i);
     if (i.isModalSubmit() && i.customId === 'join') return await join(i);
     if (i.isModalSubmit() && i.customId === 'farm') {
       // Ohne Marktdaten geht das Ticket trotzdem auf, nur ohne den Wert pro Stunde.

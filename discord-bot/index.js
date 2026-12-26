@@ -9,6 +9,7 @@ import { startApi } from './api.js';
 import { seedSpawners, updateSpawnerBoard } from './spawner.js';
 import { updateFarmBoard } from './farm.js';
 import { postSuggestion } from './suggest.js';
+import { cleanVoices, voiceUpdate } from './voice.js';
 
 const { DISCORD_TOKEN, GUILD_ID, PORT = 3000 } = process.env;
 if (!DISCORD_TOKEN || !GUILD_ID) {
@@ -21,6 +22,7 @@ startApi(PORT);
 async function start(members = true, content = true) {
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildModeration,
+      GatewayIntentBits.GuildVoiceStates,
       ...(members ? [GatewayIntentBits.GuildMembers] : []), ...(content ? [GatewayIntentBits.MessageContent] : [])],
     partials: [Partials.GuildMember]
   });
@@ -31,6 +33,9 @@ async function start(members = true, content = true) {
   // Gebannte fangen von vorn an.
   client.on(Events.GuildBanAdd, ban => { if (ban.guild.id === GUILD_ID) forget(ban.user.id); });
   client.on(Events.InteractionCreate, handle);
+  client.on(Events.VoiceStateUpdate, (before, after) => {
+    if (after.guild.id === GUILD_ID) voiceUpdate(before, after).catch(e => console.warn(`Voice: ${e.message}`));
+  });
   client.on(Events.Error, console.error);
   client.on(Events.GuildMemberAdd, member => {
     if (member.guild.id !== GUILD_ID) return;
@@ -50,6 +55,7 @@ async function start(members = true, content = true) {
     console.log(`Online als ${client.user.tag} auf ${guild.name}`);
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
     seedSpawners();
+    await cleanVoices(guild).catch(e => console.warn(`Voice: ${e.message}`));
     // Ein neues Design einmal von selbst übernehmen, ohne auf /setup zu warten.
     if (data.design !== 2) restyle(guild).then(r => {
       console.log(`Design: ${r.renamed} umbenannt, ${r.waiting} warten, nicht möglich: ${r.failed.join(', ') || 'keine'}`);

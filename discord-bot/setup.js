@@ -61,6 +61,7 @@ export const LAYOUT = [
     ['bewerbung', '🛸', `${CLAN}-clan-bewerbung`, 'text', 'readonly'],
     ['mapartticket', '🪐', 'mapart-tickets', 'text', 'readonly']]],
   [category('🌙 Voice'), [
+    ['create', '➕', 'Talk erstellen', 'voice'],
     ['voice1', '🌙', 'Talk 1', 'voice'],
     ['voice2', '🌙', 'Talk 2', 'voice'],
     ['voiceclan', '🛸', 'Clan Talk', 'voice', 'clan']]]
@@ -125,7 +126,8 @@ export function overwrites(guild, mode, roles, key) {
 // Gewünschter Name für einen beliebigen Kanal oder eine Kategorie. null = in Ruhe lassen.
 export function styled(channel) {
   // Offene Tickets und Threads behalten ihren Namen.
-  if (channel.isThread?.() || channel.topic?.startsWith('ticket:')) return null;
+  // Eigene Talks benennen ihre Besitzer.
+  if (channel.isThread?.() || channel.topic?.startsWith('ticket:') || data.voices[channel.id]) return null;
   const core = bare(channel.name);
   if (!core) return null;
   const emoji = /\p{Extended_Pictographic}\uFE0F?/u.exec(channel.name)?.[0];
