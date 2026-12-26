@@ -14,7 +14,8 @@ export function shape(d, now = Date.now()) {
     seller: a.seller, buy: a.buyNow, profit: Math.round(o.price * Math.min(a.amount, o.open) - a.buyNow) })))
     .filter(f => f.profit > 0).sort((a, b) => b.profit - a.profit).slice(0, 25);
   return {
-    updated: now, players: d.registered, auctions, orders, flips,
+    updated: now, players: d.registered,
+    meta: { next: d.meta?.next ?? null, items: (d.meta?.items ?? []).map(m => ({ item: m.item, mult: m.mult, price: m.price })) }, auctions, orders, flips,
     items: d.items.filter(i => i[2] >= 0).map(i => ({ item: i[0], base: i[1], price: i[2] })),
     clans: d.clanlist.map(c => ({ name: c.name, tag: c.tag, max: c.max, members: c.members.length, leader: c.members.find(m => m.role === 'LEADER')?.name ?? '' }))
       .sort((a, b) => b.members - a.members),

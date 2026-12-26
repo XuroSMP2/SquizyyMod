@@ -7,6 +7,7 @@ import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } fro
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
 import { allowed, checkCode } from './verify.js';
+import { percent, updateFarmBoard } from './farm.js';
 import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
@@ -37,6 +38,8 @@ export const commands = [
   new SlashCommandBuilder().setName('verify').setDescription('Mit deinem Code aus der Mod verifizieren')
     .addStringOption(o => o.setName('name').setDescription('Dein Minecraft-Name').setMaxLength(16).setRequired(true))
     .addStringOption(o => o.setName('code').setDescription('Code aus dem Mod-Menü, Seite „Profil“').setMaxLength(8).setRequired(true)),
+  admin(new SlashCommandBuilder().setName('farmankauf').setDescription('Wie viel Prozent vom Serverpreis zahlt ihr beim Farm-Ankauf?')
+    .addIntegerOption(o => o.setName('prozent').setDescription('z. B. 80').setMinValue(1).setMaxValue(100).setRequired(true))),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
     .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
@@ -135,6 +138,7 @@ async function runSetup(i, mode) {
     const r = await setup(i.guild);
     await updateSpawnerBoard(i.guild);
     await repostPanels(i.guild);
+    await updateFarmBoard(i.guild).catch(e => console.warn(`Farm-Tafel: ${e.message}`));
     const failed = await serverSettings(i.guild);
     if (Object.keys(data.prices).length) await updateBoard(i.guild);
     const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
@@ -236,6 +240,12 @@ async function onCommand(i) {
       components: [new ActionRowBuilder().addComponents(choice('wipe', 'Alles löschen und neu', ButtonStyle.Danger),
         choice('add', 'Nur Fehlendes ergänzen', ButtonStyle.Primary), choice('cancel', 'Abbrechen', ButtonStyle.Secondary))]
     });
+  }
+  if (name === 'farmankauf') {
+    data.farmPercent = i.options.getInteger('prozent');
+    save();
+    const ok = await updateFarmBoard(i.guild).then(() => true, e => (console.warn(e.message), false));
+    return i.editReply(`Farm-Ankauf steht auf ${percent()} % vom Serverpreis.${ok ? '' : ' Die Tafel wird beim nächsten Durchlauf aktualisiert.'}`);
   }
   if (name === 'panel') {
     const result = await panel(i);

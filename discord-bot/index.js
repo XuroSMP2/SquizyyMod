@@ -7,6 +7,7 @@ import { data } from './store.js';
 import { checkTwitch } from './twitch.js';
 import { startApi } from './api.js';
 import { seedSpawners, updateSpawnerBoard } from './spawner.js';
+import { updateFarmBoard } from './farm.js';
 import { postSuggestion } from './suggest.js';
 
 const { DISCORD_TOKEN, GUILD_ID, PORT = 3000 } = process.env;
@@ -50,6 +51,7 @@ async function start(members = true, content = true) {
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
     seedSpawners();
     await updateSpawnerBoard(guild).catch(e => console.error(e.message));
+    every(5 * 60_000, () => updateFarmBoard(guild));
     every(3_600_000, () => postSuggestion(guild));
     every(15_000, () => endGiveaways(client));
     every(60_000, () => checkTwitch(guild));
