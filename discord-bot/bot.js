@@ -1,7 +1,7 @@
 // Befehle, Knöpfe, Giveaways, Preise.
 import { ActionRowBuilder, ButtonBuilder, ChannelType, MessageFlags, PermissionFlagsBits as P, SlashCommandBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
-import { CLAN, TICKETS, button, category, embed, plain, setup, wipe } from './setup.js';
+import { CLAN, TICKETS, button, category, embed, plain, setup } from './setup.js';
 import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
@@ -12,7 +12,7 @@ import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
-  admin(new SlashCommandBuilder().setName('setup').setDescription('Löscht alle Kanäle und baut den Server neu auf (mit Rückfrage)')),
+  admin(new SlashCommandBuilder().setName('setup').setDescription('Überarbeitet den Server, nichts wird gelöscht')),
   admin(new SlashCommandBuilder().setName('preis').setDescription('Marktpreise, die auch die Mod zeigt')
     .addSubcommand(s => s.setName('setzen').setDescription('Preis setzen oder ändern')
       .addStringOption(o => o.setName('item').setDescription('z. B. Elytra').setMaxLength(40).setRequired(true))
@@ -127,36 +127,30 @@ async function openTicket(i, key, details) {
 }
 
 let building = false;
-async function runSetup(i, mode) {
-  if (!i.memberPermissions.has(P.Administrator)) return whisper(i, '/setup darf nur ein Administrator ausführen.');
-  if (mode === 'cancel') return i.update({ content: 'Abgebrochen, nichts wurde verändert.', components: [] });
-  if (building) return whisper(i, 'Der Aufbau läuft schon.');
+async function runSetup(i) {
+  if (building) return i.editReply('Die Überarbeitung läuft schon.');
   building = true;
   try {
-    await i.update({ content: 'Ich baue auf, das dauert einen Moment...', components: [] });
-    const removed = mode === 'wipe' ? await wipe(i.guild) : null;
+    await i.editReply('Ich überarbeite den Server, das dauert einen Moment...');
     const r = await setup(i.guild);
     await updateSpawnerBoard(i.guild);
     await repostPanels(i.guild);
     await updateFarmBoard(i.guild).catch(e => console.warn(`Farm-Tafel: ${e.message}`));
     const failed = await serverSettings(i.guild);
     if (Object.keys(data.prices).length) await updateBoard(i.guild);
-    const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
+    const text = `Fertig: ${r.created} Kanäle neu angelegt.`
       + (r.restored ? `\n${r.restored} ${r.restored === 1 ? 'Person hat' : 'Personen haben'} fehlende Ränge zurückbekommen.` : '')
       + (r.names.renamed ? `\n${r.names.renamed} Namen neu gestaltet.` : '')
       + (r.names.waiting ? `\n${r.names.waiting} Namen ändert Discord erst in ein paar Minuten.` : '')
       + (r.names.failed.length ? `\nNicht umbenannt (Bot fehlt das Recht): ${r.names.failed.join(', ').slice(0, 800)}` : '')
-      + (removed?.kept ? `\n${removed.kept} Kanäle ließ Discord nicht löschen.` : '')
       + (failed.length ? `\nNicht gesetzt, bitte selbst einstellen: ${failed.join(', ')}.` : '')
       + (r.community ? '' : '\nKein Community-Server, daher sind Ankündigungs- und Forum-Kanäle normale Textkanäle.');
-    // Der Kanal mit dem Befehl kann gelöscht sein, dann kommt die Meldung per Direktnachricht.
-    await i.editReply(text).catch(() => i.user.send(text).catch(() => {}));
+    await i.editReply(text);
   } finally { building = false; }
 }
 
 async function onButton(i) {
   const [kind, key] = i.customId.split(':');
-  if (kind === 'setup') return runSetup(i, key);
   // Das Formular muss die erste Antwort auf den Klick sein.
   if (kind === 'ticket') return key === 'bewerbung' ? i.showModal(applicationForm()) : openTicket(i, key);
   if (kind === 'panel') return openTicket(i, key);
@@ -236,13 +230,7 @@ async function onCommand(i) {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   if (name === 'setup') {
     if (!i.memberPermissions.has(P.Administrator)) return i.editReply('/setup darf nur ein Administrator ausführen.');
-    const count = (await i.guild.channels.fetch()).size;
-    const choice = (id, label, style) => new ButtonBuilder().setCustomId(`setup:${id}`).setLabel(label).setStyle(style);
-    return i.editReply({
-      content: `⚠️ **Neu aufbauen löscht alle ${count} Kanäle und Kategorien**, mit allen Nachrichten und offenen Tickets. Das lässt sich nicht rückgängig machen.\nRollen, Ränge und Preise bleiben.`,
-      components: [new ActionRowBuilder().addComponents(choice('wipe', 'Alles löschen und neu', ButtonStyle.Danger),
-        choice('add', 'Nur Fehlendes ergänzen', ButtonStyle.Primary), choice('cancel', 'Abbrechen', ButtonStyle.Secondary))]
-    });
+    return runSetup(i);
   }
   if (name === 'farmankauf') {
     data.farmPercent = i.options.getInteger('prozent');
