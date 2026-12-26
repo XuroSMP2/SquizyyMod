@@ -6,6 +6,7 @@ import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
+import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
@@ -31,6 +32,7 @@ export const commands = [
     .addSubcommand(s => s.setName('entfernen').setDescription('Rang wegnehmen')
       .addUserOption(o => o.setName('spieler').setDescription('Wer?').setRequired(true))
       .addStringOption(o => o.setName('rang').setDescription('Welcher Rang?').setRequired(true).addChoices(...ROLES.filter(r => r.rank).map(r => ({ name: r.name, value: r.key })))))),
+  admin(panelCommand),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
     .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
@@ -89,7 +91,9 @@ export async function endGiveaways(client) {
 
 const opening = new Set();
 async function openTicket(i, key, details) {
-  if (!TICKETS[key]) return;
+  const own = data.panels[key];
+  const title = own?.title ?? TICKETS[key]?.[0];
+  if (!title) return whisper(i, 'Dieses Ticket-Panel gibt es nicht mehr.');
   const tag = `ticket:${key}:${i.user.id}`;
   if (opening.has(tag)) return whisper(i, 'Dein Ticket wird gerade erstellt.');
   opening.add(tag);
@@ -102,13 +106,15 @@ async function openTicket(i, key, details) {
       ?? await i.guild.channels.create({ name: category('🎫 Offene Tickets'), type: ChannelType.GuildCategory });
     const team = findRole(i.guild, 'team');
     const access = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory];
+    const extra = own?.role && own.role !== team?.id ? i.guild.roles.cache.get(own.role) : null;
+    const staff = [team, extra].filter(Boolean);
     const channel = await i.guild.channels.create({
-      name: `${key}-${i.user.username}`.slice(0, 90), type: ChannelType.GuildText, parent: parent.id, topic: tag,
+      name: `${own ? plain(own.title) || 'ticket' : key}-${i.user.username}`.slice(0, 90), type: ChannelType.GuildText, parent: parent.id, topic: tag,
       permissionOverwrites: [{ id: i.guild.roles.everyone.id, deny: [P.ViewChannel] }, { id: i.user.id, allow: access },
-        { id: i.client.user.id, allow: access }, ...(team ? [{ id: team.id, allow: access }] : [])]
+        { id: i.client.user.id, allow: access }, ...staff.map(role => ({ id: role.id, allow: access }))]
     });
-    await channel.send({ content: `${i.user} ${team ?? ''}`, allowedMentions: { users: [i.user.id], roles: team ? [team.id] : [] },
-      embeds: [embed(`🎫 ${TICKETS[key][0]}`, 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
+    await channel.send({ content: `${i.user} ${staff.join(' ')}`, allowedMentions: { users: [i.user.id], roles: staff.map(role => role.id) },
+      embeds: [embed(`🎫 ${title}`, 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
     await i.editReply(`Dein Ticket: ${channel}`);
   } finally { opening.delete(tag); }
 }
@@ -124,6 +130,7 @@ async function runSetup(i, mode) {
     const removed = mode === 'wipe' ? await wipe(i.guild) : null;
     const r = await setup(i.guild);
     await updateSpawnerBoard(i.guild);
+    await repostPanels(i.guild);
     const failed = await serverSettings(i.guild);
     if (Object.keys(data.prices).length) await updateBoard(i.guild);
     const text = `Fertig: ${removed ? `${removed.deleted} gelöscht, ` : ''}${r.created} Kanäle neu angelegt.`
@@ -141,6 +148,7 @@ async function onButton(i) {
   if (kind === 'setup') return runSetup(i, key);
   // Das Formular muss die erste Antwort auf den Klick sein.
   if (kind === 'ticket') return key === 'bewerbung' ? i.showModal(applicationForm()) : openTicket(i, key);
+  if (kind === 'panel') return openTicket(i, key);
   if (kind === 'verify') {
     const role = findRole(i.guild, 'member');
     if (!role) return whisper(i, 'Die Rolle fehlt, das Team muss /setup ausführen.');
@@ -150,7 +158,8 @@ async function onButton(i) {
   }
   if (kind === 'close') {
     const owner = i.channel.topic?.split(':')[2];
-    const team = i.member.roles.cache.has(findRole(i.guild, 'team')?.id);
+    const team = i.member.roles.cache.has(findRole(i.guild, 'team')?.id)
+      || i.member.roles.cache.has(data.panels[i.channel.topic?.split(':')[1]]?.role);
     if (!i.channel.topic?.startsWith('ticket:') || (i.user.id !== owner && !team && !i.memberPermissions.has(P.ManageChannels)))
       return whisper(i, 'Das darfst du nicht.');
     await whisper(i, 'Verlauf wird gespeichert...');
@@ -203,6 +212,10 @@ async function onCommand(i) {
       components: [new ActionRowBuilder().addComponents(choice('wipe', 'Alles löschen und neu', ButtonStyle.Danger),
         choice('add', 'Nur Fehlendes ergänzen', ButtonStyle.Primary), choice('cancel', 'Abbrechen', ButtonStyle.Secondary))]
     });
+  }
+  if (name === 'panel') {
+    const result = await panel(i);
+    return i.editReply(typeof result === 'string' ? { content: result, allowedMentions: { parse: [] } } : result);
   }
   if (name === 'rang') {
     const key = i.options.getString('rang'), give = i.options.getSubcommand() === 'geben';
@@ -267,6 +280,7 @@ export async function handle(i) {
   try {
     if (i.isAutocomplete()) {
       const typed = i.options.getFocused().toLowerCase();
+      if (i.commandName === 'panel') return await i.respond(panelChoices(i.guild).filter(c => c.name.toLowerCase().includes(typed)).slice(0, 25));
       const names = i.commandName !== 'spawner' ? priceList().map(p => p.item)
         : [...new Set([...spawnerList().map(s => s.name), ...(i.options.getSubcommand() === 'entfernen' ? [] : KNOWN)])];
       return await i.respond(names.filter(n => n.toLowerCase().includes(typed)).slice(0, 25).map(n => ({ name: n, value: n })));
