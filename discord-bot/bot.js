@@ -8,6 +8,7 @@ import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } fro
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
 import { allowed, checkCode } from './verify.js';
+import { ingame, joinForm, setIngameNick } from './nick.js';
 import { percent, updateFarmBoard } from './farm.js';
 import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
 
@@ -165,11 +166,9 @@ async function onButton(i) {
   }
   if (kind === 'panel') return openTicket(i, key);
   if (kind === 'verify') {
-    const role = findRole(i.guild, 'member');
-    if (!role) return whisper(i, 'Die Rolle fehlt, das Team muss /setup ausführen.');
-    if (i.member.roles.cache.has(role.id)) return whisper(i, 'Du bist schon freigeschaltet.');
-    await i.member.roles.add(role);
-    return whisper(i, 'Willkommen! Jetzt siehst du alle Kanäle.');
+    if (!findRole(i.guild, 'member')) return whisper(i, 'Die Rolle fehlt, das Team muss /setup ausführen.');
+    // Auch schon Freigeschaltete dürfen so ihren Namen eintragen oder ändern.
+    return i.showModal(joinForm());
   }
   if (kind === 'close') {
     const owner = i.channel.topic?.split(':')[2];
@@ -208,6 +207,17 @@ async function onButton(i) {
   }
 }
 
+async function join(i) {
+  const name = ingame(i.fields.getTextInputValue('name'));
+  if (!name) return whisper(i, 'Das ist kein Minecraft-Name. Erlaubt sind 3 bis 16 Buchstaben, Zahlen und _. Drück den Knopf noch einmal.');
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const role = findRole(i.guild, 'member');
+  if (!role) return i.editReply('Die Rolle fehlt, das Team muss /setup ausführen.');
+  if (!i.member.roles.cache.has(role.id)) await i.member.roles.add(role);
+  const renamed = await setIngameNick(i.member, name);
+  return i.editReply(`Willkommen! Jetzt siehst du alle Kanäle.${renamed ? ` Dein Nickname ist jetzt **${name.replaceAll('_', '\\_')}**.` : ' Deinen Nickname kann ich nicht ändern.'}`);
+}
+
 async function verifyPlayer(i) {
   if (!allowed(i.user.id)) return 'Zu viele Versuche. Warte eine Minute.';
   const mc = i.options.getString('name').trim(), id = mc.toLowerCase();
@@ -220,7 +230,7 @@ async function verifyPlayer(i) {
   save();
   const role = findRole(i.guild, 'member');
   if (role) await i.member.roles.add(role);
-  const renamed = await i.member.setNickname(mc).then(() => true, () => false);
+  const renamed = await setIngameNick(i.member, mc);
   return `✅ Verifiziert als **${mc.replaceAll('_', '\\_')}**.${renamed ? '' : ' Deinen Nickname kann ich nicht ändern.'}${role ? '' : ' Die Mitglied-Rolle fehlt, das Team muss /setup ausführen.'}`;
 }
 
@@ -323,7 +333,13 @@ export async function handle(i) {
     if (i.isChatInputCommand()) return await onCommand(i);
     if (i.isButton()) return await onButton(i);
     if (i.isStringSelectMenu?.() && i.customId.startsWith('order:')) return await i.showModal(amountForm(i.customId.split(':')[1], i.values));
-    if (i.isModalSubmit() && i.customId === 'bewerbung') return await openTicket(i, 'bewerbung', applicationCard(i));
+    if (i.isModalSubmit() && i.customId === 'join') return await join(i);
+    if (i.isModalSubmit() && i.customId === 'bewerbung') {
+      const mc = ingame(i.fields.getTextInputValue('name'));
+      await openTicket(i, 'bewerbung', applicationCard(i));
+      if (mc) await setIngameNick(i.member, mc);
+      return;
+    }
     if (i.isModalSubmit() && i.customId.startsWith('order:')) {
       const kind = i.customId.split(':')[1];
       const { card, error } = orderSummary(kind, i.fields.fields);
