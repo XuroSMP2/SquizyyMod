@@ -109,3 +109,15 @@ tbody tr:hover{background:#3a2a7a66}
 @media(prefers-reduced-motion:reduce){#galaxy{animation:none}}
 @media(max-width:760px){.hero{padding:14px 0 24px}#galaxy{top:-20vmin;right:-55vmin}}
 .brand{font-size:29px;padding-left:6px;padding-right:0}
+/* Anmelden und Cookies */
+button.button{border:0;font:700 15px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+button.button.ghost{border:1px solid var(--line)}
+dialog{width:min(380px,92vw);padding:22px;color:var(--text);background:#140f33;border:1px solid var(--accent);border-radius:16px;box-shadow:0 0 50px #b07cff55}
+dialog::backdrop{background:#03020ccc;backdrop-filter:blur(4px)}
+dialog label{display:block;color:var(--soft);margin-bottom:10px}
+dialog input{display:block;width:100%;margin-top:4px;padding:9px 12px;font:inherit;color:var(--text);background:#0b0822;border:1px solid var(--line);border-radius:8px}
+#loginError{color:var(--down);min-height:1.5em;margin:4px 0 10px}
+.cookies{position:fixed;left:50%;bottom:14px;translate:-50% 0;width:min(640px,94vw);display:flex;gap:14px;align-items:center;padding:12px 16px;background:#140f33f2;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 40px #000a;z-index:5}
+.cookies p{margin:0;flex:1}
+h2.gap{margin-top:22px}
+@media(max-width:760px){header{flex-wrap:wrap}#search{flex-basis:100%}.cookies{flex-direction:column;align-items:flex-start}}

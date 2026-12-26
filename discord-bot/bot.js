@@ -6,6 +6,7 @@ import { ROLES, findRole } from './ranks.js';
 import { KNOWN, removeSpawner, setSpawner, spawnerList, updateSpawnerBoard } from './spawner.js';
 import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js';
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
+import { allowed, checkCode } from './verify.js';
 import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
@@ -33,6 +34,9 @@ export const commands = [
       .addUserOption(o => o.setName('spieler').setDescription('Wer?').setRequired(true))
       .addStringOption(o => o.setName('rang').setDescription('Welcher Rang?').setRequired(true).addChoices(...ROLES.filter(r => r.rank).map(r => ({ name: r.name, value: r.key })))))),
   admin(panelCommand),
+  new SlashCommandBuilder().setName('verify').setDescription('Mit deinem Code aus der Mod verifizieren')
+    .addStringOption(o => o.setName('name').setDescription('Dein Minecraft-Name').setMaxLength(16).setRequired(true))
+    .addStringOption(o => o.setName('code').setDescription('Code aus dem Mod-Menü, Seite „Profil“').setMaxLength(8).setRequired(true)),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
     .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
@@ -193,10 +197,30 @@ async function onButton(i) {
   }
 }
 
+async function verifyPlayer(i) {
+  if (!allowed(i.user.id)) return 'Zu viele Versuche. Warte eine Minute.';
+  const mc = i.options.getString('name').trim(), id = mc.toLowerCase();
+  const ok = await checkCode(mc, i.options.getString('code').trim().toUpperCase());
+  if (ok === null) return 'Der Mod-Server ist gerade nicht erreichbar. Versuch es gleich nochmal.';
+  if (!ok) return 'Name oder Code ist falsch. Den Code findest du im Mod-Menü unter „Profil“.';
+  // Ein Minecraft-Konto gehört immer nur zu einer Person.
+  for (const [user, other] of Object.entries(data.links)) if (other.toLowerCase() === id) delete data.links[user];
+  data.links[i.user.id] = mc;
+  save();
+  const role = findRole(i.guild, 'member');
+  if (role) await i.member.roles.add(role);
+  const renamed = await i.member.setNickname(mc).then(() => true, () => false);
+  return `✅ Verifiziert als **${mc.replaceAll('_', '\\_')}**.${renamed ? '' : ' Deinen Nickname kann ich nicht ändern.'}${role ? '' : ' Die Mitglied-Rolle fehlt, das Team muss /setup ausführen.'}`;
+}
+
 async function onCommand(i) {
   const name = i.commandName;
   if (name === 'preise') return i.reply({ embeds: [priceEmbed()], flags: MessageFlags.Ephemeral });
   if (name === 'bewertungen') return i.reply({ embeds: [ratings(i.options.getUser('haendler'))], flags: MessageFlags.Ephemeral });
+  if (name === 'verify') {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    return i.editReply(await verifyPlayer(i));
+  }
   if (name === 'vouch') {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     return i.editReply(await vouch(i));

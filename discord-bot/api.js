@@ -1,4 +1,5 @@
 // Website (Nexo Market) und öffentliche Daten für die Mod. Keine Geheimnisse.
+import { allowed, checkCode, clearCookie, makeCookie, readCookie } from './verify.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
@@ -39,9 +40,32 @@ function send(req, res, status, type, body) {
 }
 const json = (req, res, status, value) => send(req, res, status, 'application/json; charset=utf-8', JSON.stringify(value));
 
+// Anmelden, abmelden und „wer bin ich“ für die Website.
+async function account(req, res, path) {
+  if (path === '/api/me') return json(req, res, 200, { name: readCookie(req.headers.cookie) });
+  // Nur JSON annehmen, damit fremde Seiten niemanden an- oder abmelden können.
+  if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return json(req, res, 405, { error: 'POST' });
+  if (path === '/api/logout') {
+    res.setHeader('set-cookie', clearCookie);
+    return json(req, res, 200, { name: null });
+  }
+  const ip = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for']?.split(',').pop() ?? req.socket.remoteAddress).trim();
+  if (!allowed(ip)) return json(req, res, 429, { error: 'Zu viele Versuche. Warte eine Minute.' });
+  let body = '';
+  for await (const chunk of req) if ((body += chunk).length > 500) return json(req, res, 413, { error: 'Zu groß.' });
+  let input; try { input = JSON.parse(body); } catch { return json(req, res, 400, { error: 'Ungültig.' }); }
+  const name = String(input?.name ?? '').trim();
+  const ok = await checkCode(name, String(input?.code ?? '').trim().toUpperCase());
+  if (ok === null) return json(req, res, 502, { error: 'Der Mod-Server ist gerade nicht erreichbar.' });
+  if (!ok) return json(req, res, 401, { error: 'Name oder Code ist falsch.' });
+  res.setHeader('set-cookie', makeCookie(name));
+  return json(req, res, 200, { name });
+}
+
 export const startApi = port => createServer(async (req, res) => {
   try {
     const path = req.url.split('?')[0];
+    if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
     if (path === '/api/public') return json(req, res, 200, publicData());
     if (path === '/api/market') return json(req, res, 200, { ...await market(), spawners: spawnerList(), invite: link(invite()) });

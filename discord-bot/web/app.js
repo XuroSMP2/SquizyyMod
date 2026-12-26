@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
-const TABS = { start: 'Start', spawner: 'Spawner', auktionen: 'Auktionen', auftraege: 'Aufträge', flips: 'Flips', items: 'Itempreise', clans: 'Clans', top: 'Rangliste' };
-let data = null;
+const TABS = { start: 'Start', spawner: 'Spawner', auktionen: 'Auktionen', auftraege: 'Aufträge', flips: 'Flips', items: 'Itempreise', clans: 'Clans', top: 'Rangliste', meins: 'Meins' };
+let data = null, me = null;
 
 const num = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const money = v => '$' + num(v);
@@ -106,6 +106,14 @@ const views = {
       const p = (i.price / i.base - 1) * 100;
       return el('span', p > 0.5 ? 'up' : p < -0.5 ? 'down' : '', `${p > 0 ? '+' : ''}${p.toFixed(1).replace('.', ',')} %`);
     }, 'num']]),
+  meins() {
+    if (!me) return el('p', 'empty', 'Melde dich mit deinem Code aus der Mod an, dann siehst du hier deine Auktionen und Aufträge.');
+    const mine = name => String(name).toLowerCase() === me.toLowerCase();
+    return el('div', '', el('h2', '', 'Deine Auktionen'), table(data.auctions.filter(a => mine(a.seller) && matches(title(a.item))), [
+      ['Item', a => title(a.item)], ['Menge', a => num(a.amount), 'num'], ['Preis', a => money(a.price), 'num gold'], ['Endet in', a => left(a.ends), 'num']]),
+      el('h2', 'gap', 'Deine Aufträge'), table(data.orders.filter(o => mine(o.owner) && matches(title(o.item))), [
+      ['Item', o => title(o.item)], ['Offen', o => num(o.open), 'num'], ['Pro Stück', o => money(o.price), 'num gold']]));
+  },
   clans: () => table(data.clans.filter(c => matches(c.name, c.tag, c.leader)), [
     ['Clan', c => c.name], ['Kürzel', c => c.tag], ['Mitglieder', c => `${c.members} / ${c.max}`, 'num'], ['Leitung', c => c.leader]]),
   top() {
@@ -140,6 +148,42 @@ async function load() {
     render();
   } catch { $('status').textContent = 'Marktdaten gerade nicht erreichbar. Neuer Versuch in einer Minute.'; }
 }
+function signedIn(name) {
+  me = name;
+  $('account').textContent = me ? `✓ ${me}` : 'Anmelden';
+  $('account').title = me ? 'Abmelden' : '';
+  render();
+}
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+$('account').onclick = async () => {
+  if (!me) return $('login').showModal();
+  if (confirm(`${me} abmelden?`) && (await post('/api/logout', {})).ok) signedIn(null);
+};
+$('loginForm').onsubmit = async e => {
+  if (e.submitter?.value !== 'go') return;
+  e.preventDefault();
+  $('loginError').textContent = 'Prüfe...';
+  try {
+    const r = await post('/api/login', Object.fromEntries(new FormData(e.target)));
+    const answer = await r.json();
+    if (!r.ok) return void ($('loginError').textContent = answer.error);
+    e.target.reset();
+    $('loginError').textContent = '';
+    $('login').close();
+    location.hash = 'meins';
+    signedIn(answer.name);
+  } catch { $('loginError').textContent = 'Keine Verbindung. Versuch es nochmal.'; }
+};
+fetch('/api/me').then(r => r.json()).then(r => signedIn(r.name)).catch(() => {});
+
+// Cookie-Hinweis, bis er einmal bestätigt wurde.
+let seenCookies = false;
+try { seenCookies = localStorage.getItem('cookies') === 'ok'; } catch {}
+$('cookies').hidden = seenCookies;
+$('cookies').querySelector('button').onclick = () => {
+  $('cookies').hidden = true;
+  try { localStorage.setItem('cookies', 'ok'); } catch {}
+};
 $('search').oninput = render;
 addEventListener('hashchange', render);
 render();
