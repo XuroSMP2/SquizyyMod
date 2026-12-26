@@ -71,7 +71,7 @@ export const TICKETS = {
   spawner: ['Spawner-Handel', 'Spawner kaufen oder verkaufen.'],
   spawnerverkauf: ['Spawner verkaufen', 'Welche Spawner und wie viele willst du uns verkaufen?'],
   spawnerkauf: ['Spawner kaufen', 'Welche Spawner und wie viele willst du kaufen?'],
-  berry: ['Farm-Ankauf', 'Verkaufe uns die Erträge deiner automatischen Farmen: Item und Menge dazuschreiben.'],
+  berry: ['Farm-Ankauf', 'Verkaufe uns deine automatische Farm.'],
   bewerbung: ['Clan-Bewerbung', `Bewirb dich beim ${CLAN}-Clan: Ingame-Name, Alter, Spielzeit.`],
   mapartticket: ['Mapart', 'Mapart bestellen oder anbieten.']
 };

@@ -1,36 +1,62 @@
-// Farm-Ankauf: Erträge aus automatischen Farmen, die pro Stunde riesige Mengen liefern. Die Tafel aktualisiert sich selbst.
+// Farm-Ankauf: Der Clan kauft fertige automatische Farmen. Die Tafel zeigt, welche laut Meta gerade gesucht sind.
+import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { data, save } from './store.js';
 import { embed } from './setup.js';
 import { market } from './market.js';
+import { coins, short } from './order.js';
 
-// Nur was sich vollautomatisch in großen Mengen farmen lässt. Abgebautes (z. B. Lapis) gehört nicht dazu.
-const FARM = new Set(['sugar_cane', 'cactus', 'bamboo', 'kelp', 'melon_slice', 'pumpkin', 'wheat', 'carrot', 'potato', 'sweet_berries',
-  'nether_wart', 'iron_ingot', 'gold_ingot', 'copper_ingot', 'slime_ball', 'gunpowder', 'bone', 'arrow', 'string', 'rotten_flesh',
-  'blaze_rod', 'breeze_rod', 'ender_pearl', 'honeycomb', 'egg', 'cooked_chicken', 'cooked_beef', 'cooked_porkchop', 'leather', 'ink_sac',
-  'redstone', 'glowstone_dust', 'cobblestone']);
+// Was sich vollautomatisch in großen Mengen farmen lässt: Item -> deutscher Name.
+const FARM = { sugar_cane: 'Zuckerrohr', cactus: 'Kaktus', bamboo: 'Bambus', kelp: 'Seetang', melon_slice: 'Melone', pumpkin: 'Kürbis',
+  wheat: 'Weizen', carrot: 'Karotte', potato: 'Kartoffel', sweet_berries: 'Süßbeeren', nether_wart: 'Netherwarze', iron_ingot: 'Eisen',
+  gold_ingot: 'Gold', copper_ingot: 'Kupfer', slime_ball: 'Schleim', gunpowder: 'Schießpulver', bone: 'Knochen', arrow: 'Pfeil',
+  string: 'Faden', rotten_flesh: 'Verrottetes Fleisch', blaze_rod: 'Lohenrute', breeze_rod: 'Böenrute', ender_pearl: 'Enderperle',
+  honeycomb: 'Honigwabe', egg: 'Ei', cooked_chicken: 'Hühnchen', cooked_beef: 'Steak', cooked_porkchop: 'Schweinefleisch',
+  leather: 'Leder', ink_sac: 'Tintenbeutel', redstone: 'Redstone', glowstone_dust: 'Glowstone', cobblestone: 'Bruchstein' };
 
-export const percent = () => data.farmPercent ?? 80;
-const money = n => '$' + Math.round(n).toLocaleString('de-DE');
-const title = item => item.split('_').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+/** Farm-Items der aktuellen Meta. */
+export const farmItems = ({ meta } = {}) => (meta?.items ?? []).filter(m => Object.hasOwn(FARM, m.item))
+  .map(m => ({ item: m.item, name: FARM[m.item], mult: m.mult, price: m.price }));
 
-/** Alle Farm-Items mit Serverpreis, die aktuelle Meta zuerst, danach die wertvollsten. */
-export function farmItems({ items = [], meta } = {}) {
-  const boost = new Map((meta?.items ?? []).map(m => [m.item, m]));
-  return items.filter(i => FARM.has(i.item) && i.price > 0)
-    .map(i => ({ item: i.item, price: boost.get(i.item)?.price ?? i.price, mult: boost.get(i.item)?.mult ?? null }))
-    .sort((a, b) => Boolean(b.mult) - Boolean(a.mult) || b.price - a.price);
+export function farmText(stats) {
+  const hot = farmItems(stats).map(f => `🔥 **${f.name}-Farm** (×${f.mult.toLocaleString('de-DE')})`);
+  const next = stats.meta?.next ? `\nNächste Meta <t:${Math.floor(stats.meta.next / 1000)}:R>` : '';
+  return 'Wir kaufen **automatische Farmen**, die pro Stunde große Mengen herstellen.\n\n'
+    + (hot.length ? `**Gerade besonders gesucht**\n${hot.join('\n')}${next}\n\n` : '')
+    + 'Du willst deine Farm verkaufen? Öffne unten ein Ticket und fülle das Formular aus.';
 }
 
-export function farmText(stats, share = percent()) {
-  const list = farmItems(stats);
-  if (!list.length) return 'Gerade gibt es keine Preise. Sobald der Server welche hat, stehen sie hier.';
-  const pays = f => money(f.price * share / 100 * 1000);
-  const hot = list.filter(f => f.mult).map(f => `🔥 **${title(f.item)}** (×${f.mult.toLocaleString('de-DE')}): **${pays(f)}**`);
-  const rest = list.filter(f => !f.mult).map(f => `${title(f.item)}: ${pays(f)}`);
-  const next = stats.meta?.next ? `\nNächste Meta <t:${Math.floor(stats.meta.next / 1000)}:R>` : '';
-  return 'Wir kaufen die Erträge eurer automatischen Farmen. Preise je **1.000 Stück**.\n\n'
-    + (hot.length ? `**Aktuelle Meta**\n${hot.join('\n')}${next}\n\n` : '')
-    + `**Weitere Farm-Items**\n${rest.join('\n')}\n\nZum Verkaufen unten ein Ticket öffnen.`;
+const QUESTIONS = [['item', 'Was stellt deine Farm her?', 'z. B. Zuckerrohr', 60],
+  ['menge', 'Wie viele Items pro Stunde?', 'z. B. 20000 oder 20k', 20],
+  ['preis', 'Dein Wunschpreis für die Farm', 'z. B. 5m', 30],
+  ['info', 'Wo steht sie? Sonstiges', 'Koordinaten sagst du besser erst im Ticket', 300, true]];
+
+export const farmForm = () => new ModalBuilder().setCustomId('farm').setTitle('Farm verkaufen')
+  .addComponents(...QUESTIONS.map(([id, label, example, max, optional]) => new ActionRowBuilder().addComponents(new TextInputBuilder()
+    .setCustomId(id).setLabel(label).setPlaceholder(example).setMaxLength(max).setRequired(!optional)
+    .setStyle(optional ? TextInputStyle.Paragraph : TextInputStyle.Short))));
+
+// Erkennt "Zuckerrohr-Farm", "sugar cane" oder "Eisen".
+const find = text => {
+  const simple = s => s.toLowerCase().replace(/farm|[^a-zäöüß]/g, '');
+  const typed = simple(text);
+  return Object.keys(FARM).find(item => typed === simple(item) || typed === simple(FARM[item]));
+};
+
+/** Zusammenfassung fürs Ticket, mit dem Wert pro Stunde, wenn Item und Menge erkannt werden. */
+export function farmCard(value, stats) {
+  const item = find(value('item'));
+  const perHour = coins(value('menge').replace(/\s*(\/\s*h|pro stunde|stück|stk\.?)$/i, ''));
+  const price = item && stats?.items?.find(i => i.item === item)?.price;
+  const lines = [`**Farm:** ${item ? `${FARM[item]}-Farm` : value('item')}`,
+    `**Leistung:** ${perHour ? `${perHour.toLocaleString('de-DE')} Items pro Stunde` : value('menge')}`,
+    `**Wunschpreis:** ${value('preis')}`];
+  if (perHour && price > 0) {
+    lines.push(`**Wert pro Stunde:** ca. $${short(perHour * price)} (Serverpreis)`);
+    const wish = coins(value('preis').replace(/^\$/, ''));
+    if (wish) lines.push(`**Rechnet sich nach:** ca. ${(wish / (perHour * price)).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Stunden`);
+  }
+  if (value('info').trim()) lines.push(`**Sonstiges:** ${value('info').trim()}`);
+  return embed('🌾 Farm-Angebot', lines.join('\n'));
 }
 
 export async function updateFarmBoard(guild) {

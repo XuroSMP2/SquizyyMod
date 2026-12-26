@@ -72,9 +72,9 @@ const views = {
     const hero = el('section', 'hero', el('h1', '', 'Nexo Market'), el('p', '', 'Alle Preise, Auktionen und Spawner deiner Galaxie.'),
       el('div', 'actions', Object.assign(el('a', 'button', 'Spawner-Preise'), { href: '#spawner' }),
         Object.assign(el('a', 'button ghost', 'Flips finden'), { href: '#flips' })));
-    const farm = data.farm.length && el('section', 'panel farm', el('h2', '', 'Farm-Ankauf für automatische Farmen'),
-      table(data.farm.filter(f => matches(title(f.item))), [['Item', f => title(f.item) + (f.mult ? ` 🔥 ×${f.mult}` : '')],
-        ['Wir zahlen je 1.000', f => money(f.price * data.farmPercent * 10), 'num gold']]));
+    const farm = data.farm.length && el('section', 'panel farm', el('h2', '', 'Wir kaufen automatische Farmen'),
+      el('p', '', 'Gerade besonders gesucht. Anbieten kannst du deine Farm per Ticket im Discord.'),
+      table(data.farm.filter(f => matches(f.name)), [['Farm', f => f.name + '-Farm'], ['Meta', f => '×' + f.mult, 'num gold']]));
     return el('div', 'start', ...($('search').value ? [] : [hero]), ...(farm ? [farm] : []),
       el('h2', '', 'Gefragte Items'), chips.length ? el('div', 'chips', ...chips) : empty(),
       el('div', 'stats', stat('Auktionen', data.auctions.length, 'auktionen'), stat('Aufträge', data.orders.length, 'auftraege'),

@@ -9,7 +9,8 @@ import { applySuggestion, newSuggestion, suggestionMessage } from './suggest.js'
 import { applicationCard, applicationForm, ratings, saveTranscript, serverSettings, vouch } from './extras.js';
 import { allowed, checkCode } from './verify.js';
 import { ingame, joinForm, setIngameNick } from './nick.js';
-import { percent, updateFarmBoard } from './farm.js';
+import { farmCard, farmForm, updateFarmBoard } from './farm.js';
+import { market } from './market.js';
 import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
@@ -40,8 +41,6 @@ export const commands = [
   new SlashCommandBuilder().setName('verify').setDescription('Mit deinem Code aus der Mod verifizieren')
     .addStringOption(o => o.setName('name').setDescription('Dein Minecraft-Name').setMaxLength(16).setRequired(true))
     .addStringOption(o => o.setName('code').setDescription('Code aus dem Mod-Menü, Seite „Profil“').setMaxLength(8).setRequired(true)),
-  admin(new SlashCommandBuilder().setName('farmankauf').setDescription('Wie viel Prozent vom Serverpreis zahlt ihr beim Farm-Ankauf?')
-    .addIntegerOption(o => o.setName('prozent').setDescription('z. B. 80').setMinValue(1).setMaxValue(100).setRequired(true))),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
     .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
@@ -123,7 +122,7 @@ async function openTicket(i, key, details) {
         { id: i.client.user.id, allow: access }, ...staff.map(role => ({ id: role.id, allow: access }))]
     });
     await channel.send({ content: `${i.user} ${staff.join(' ')}`, allowedMentions: { users: [i.user.id], roles: staff.map(role => role.id) },
-      embeds: [embed(`🎫 ${title}`, isOrder(key) && details ? 'Deine Bestellung steht unten. Das Team meldet sich.' : 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
+      embeds: [embed(`🎫 ${title}`, (isOrder(key) || key === 'berry') && details ? 'Alle Angaben stehen unten. Das Team meldet sich.' : 'Beschreibe dein Anliegen. Das Team meldet sich.'), ...(details ? [details] : [])], components: [button('close', 'Ticket schließen', ButtonStyle.Danger)] });
     await i.editReply(`Dein Ticket: ${channel}`);
   } finally { opening.delete(tag); }
 }
@@ -155,10 +154,11 @@ async function onButton(i) {
   const [kind, key] = i.customId.split(':');
   // Das Formular muss die erste Antwort auf den Klick sein.
   if (kind === 'ticket') {
-    if (isOrder(key)) {
+    if (isOrder(key) || key === 'berry') {
       // Wer schon ein Ticket hat, soll das Formular nicht umsonst ausfüllen.
       const existing = i.guild.channels.cache.find(c => c.topic === `ticket:${key}:${i.user.id}`);
       if (existing) return whisper(i, `Du hast schon ein Ticket: ${existing}`);
+      if (key === 'berry') return i.showModal(farmForm());
       const picker = spawnerPicker(key);
       if (picker) return i.reply(picker);
     }
@@ -252,12 +252,6 @@ async function onCommand(i) {
     if (!i.memberPermissions.has(P.Administrator)) return i.editReply('/setup darf nur ein Administrator ausführen.');
     return runSetup(i);
   }
-  if (name === 'farmankauf') {
-    data.farmPercent = i.options.getInteger('prozent');
-    save();
-    const ok = await updateFarmBoard(i.guild).then(() => true, e => (console.warn(e.message), false));
-    return i.editReply(`Farm-Ankauf steht auf ${percent()} % vom Serverpreis.${ok ? '' : ' Die Tafel wird beim nächsten Durchlauf aktualisiert.'}`);
-  }
   if (name === 'panel') {
     const result = await panel(i);
     return i.editReply(typeof result === 'string' ? { content: result, allowedMentions: { parse: [] } } : result);
@@ -334,6 +328,11 @@ export async function handle(i) {
     if (i.isButton()) return await onButton(i);
     if (i.isStringSelectMenu?.() && i.customId.startsWith('order:')) return await i.showModal(amountForm(i.customId.split(':')[1], i.values));
     if (i.isModalSubmit() && i.customId === 'join') return await join(i);
+    if (i.isModalSubmit() && i.customId === 'farm') {
+      // Ohne Marktdaten geht das Ticket trotzdem auf, nur ohne den Wert pro Stunde.
+      const stats = await Promise.race([market().catch(() => null), new Promise(done => setTimeout(done, 1500, null))]);
+      return await openTicket(i, 'berry', farmCard(id => i.fields.getTextInputValue(id), stats));
+    }
     if (i.isModalSubmit() && i.customId === 'bewerbung') {
       const mc = ingame(i.fields.getTextInputValue('name'));
       await openTicket(i, 'bewerbung', applicationCard(i));

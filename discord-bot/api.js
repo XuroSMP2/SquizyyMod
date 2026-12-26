@@ -1,5 +1,5 @@
 // Website (Nexo Market) und öffentliche Daten für die Mod. Keine Geheimnisse.
-import { farmItems, percent } from './farm.js';
+import { farmItems } from './farm.js';
 import { allowed, checkCode, clearCookie, makeCookie, readCookie } from './verify.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -72,7 +72,7 @@ export const startApi = port => createServer(async (req, res) => {
     if (path === '/api/public') return json(req, res, 200, publicData());
     if (path === '/api/market') {
         const stats = await market();
-        return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: spawnerList(), farmPercent: percent(), invite: link(invite()) });
+        return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: spawnerList(), invite: link(invite()) });
       }
     if (!Object.hasOwn(FILES, path)) return json(req, res, 404, { error: 'Nicht gefunden' });
     const [file, type] = FILES[path];
