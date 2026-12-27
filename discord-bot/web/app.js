@@ -88,7 +88,7 @@ const views = {
     };
     const spawners = data.spawners.filter(s => matches(s.name, mob(s.name))).map(s => el('li', '', el('b', '', mobHead(s.name), mob(s.name)),
       el('span', 'up', s.buy || '–'), el('span', 'down', s.sell || '–')));
-    const hero = el('section', 'hero', el('h1', '', 'Nexo Market'), el('p', '', t('Alle Preise, Auktionen und Spawner deiner Galaxie.', 'All prices, auctions and spawners of your galaxy.')),
+    const hero = el('section', 'hero', Object.assign(el('img', 'herologo'), { src: '/logo.webp', alt: '', width: 128, height: 128 }), el('h1', '', 'Nexo Market'), el('p', '', t('Alle Preise, Auktionen und Spawner deiner Galaxie.', 'All prices, auctions and spawners of your galaxy.')),
       el('div', 'actions', Object.assign(el('a', 'button', t('Spawner-Preise', 'Spawner prices')), { href: '#spawner' }),
         Object.assign(el('a', 'button ghost', t('Flips finden', 'Find flips')), { href: '#flips' })));
     const farm = data.farm.length && el('section', 'panel farm', el('h2', '', t('Wir kaufen automatische Farmen', 'We buy automatic farms')),

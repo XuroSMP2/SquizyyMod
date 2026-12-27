@@ -85,7 +85,7 @@ body{background:transparent}
 @keyframes spin{to{transform:rotate(360deg)}}
 aside,.panel,.stat,.board article,.scroll,.chip,#search{backdrop-filter:blur(10px)}
 .brand{display:flex;align-items:center;gap:9px}
-.logo{width:26px;height:26px;flex:none;border-radius:50%;background:radial-gradient(circle,#fff 0 14%,#ff9be6 26%,transparent 34%),conic-gradient(#b07cff,#1b0f45 30%,#ff6fd8 55%,#1b0f45 80%,#b07cff);box-shadow:0 0 14px #b07cffaa}
+.logo{width:40px;height:40px;flex:none;border-radius:50%;box-shadow:0 0 14px #b07cffaa}
 .brand span{color:var(--nova)}
 nav a[aria-current]{background:linear-gradient(90deg,#4b23a8cc,#7a1f7d55);box-shadow:inset 3px 0 var(--nova)}
 .button{background:linear-gradient(120deg,var(--accent),var(--nova));color:#16062e;box-shadow:0 0 18px #b07cff66}
@@ -153,3 +153,5 @@ footer{width:100%;margin:30px 0 0}
 .cookies a,.cookies a:visited{color:var(--nova)}
 .mobhead{display:inline-block;width:22px;height:22px;margin-right:10px;vertical-align:-5px;image-rendering:pixelated}
 .board article .mobhead{display:block;width:66px;height:66px;margin:6px 0 12px;filter:drop-shadow(0 0 12px #b07cff88)}
+.brand{font-size:29px;padding-left:4px;padding-right:0;gap:7px}
+.herologo{display:block;width:128px;height:128px;border-radius:50%;box-shadow:0 0 30px #b07cff88;margin-bottom:14px}
