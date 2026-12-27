@@ -52,6 +52,14 @@ function planet(name) {
   e.setAttribute('aria-hidden', 'true');
   return e;
 }
+// Kopf des Mobs; ohne Bild bleibt der Planet.
+function mobHead(name) {
+  const img = el('img', 'mobhead');
+  img.alt = '';
+  img.src = `/head/${encodeURIComponent(name.toLowerCase())}.png`;
+  img.onerror = () => img.replaceWith(planet(name));
+  return img;
+}
 // Items mit den meisten Angeboten und Aufträgen.
 function popular() {
   const count = {};
@@ -78,7 +86,7 @@ const views = {
       a.href = '#' + link;
       return a;
     };
-    const spawners = data.spawners.filter(s => matches(s.name, mob(s.name))).map(s => el('li', '', el('b', '', planet(s.name), mob(s.name)),
+    const spawners = data.spawners.filter(s => matches(s.name, mob(s.name))).map(s => el('li', '', el('b', '', mobHead(s.name), mob(s.name)),
       el('span', 'up', s.buy || '–'), el('span', 'down', s.sell || '–')));
     const hero = el('section', 'hero', el('h1', '', 'Nexo Market'), el('p', '', t('Alle Preise, Auktionen und Spawner deiner Galaxie.', 'All prices, auctions and spawners of your galaxy.')),
       el('div', 'actions', Object.assign(el('a', 'button', t('Spawner-Preise', 'Spawner prices')), { href: '#spawner' }),
@@ -103,7 +111,7 @@ const views = {
     const list = data.spawners.filter(s => matches(s.name, mob(s.name)));
     if (!list.length) return empty();
     const price = (label, value, className) => el('div', 'price ' + className, el('span', '', label), el('b', '', value || '–'));
-    return el('div', 'board', ...list.map(s => el('article', '', planet(s.name), el('h2', '', mob(s.name)), price(t('Wir kaufen', 'We buy'), s.buy, 'buy'), price(t('Wir verkaufen', 'We sell'), s.sell, 'sell'))));
+    return el('div', 'board', ...list.map(s => el('article', '', mobHead(s.name), el('h2', '', mob(s.name)), price(t('Wir kaufen', 'We buy'), s.buy, 'buy'), price(t('Wir verkaufen', 'We sell'), s.sell, 'sell'))));
   },
   auktionen: () => table(data.auctions.filter(a => matches(title(a.item), a.title ?? '', a.seller)), [
     ['Item', a => a.title ? `${a.title} (${title(a.item)})` : title(a.item)], [t('Menge', 'Amount'), a => num(a.amount), 'num'],

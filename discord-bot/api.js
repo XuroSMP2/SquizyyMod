@@ -8,6 +8,7 @@ import { priceList } from './bot.js';
 import { spawnerList } from './spawner.js';
 import { market } from './market.js';
 import * as twitch from './twitch.js';
+import { head } from './heads.js';
 
 // Einladung zum Clan-Discord. Eine Railway-Variable DISCORD_INVITE hat Vorrang.
 const invite = () => process.env.DISCORD_INVITE || 'https://discord.gg/EewHrmQJQ9';
@@ -68,6 +69,12 @@ export const startApi = port => createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
+    if (path.startsWith('/head/')) {
+      const image = await head(decodeURIComponent(path.slice(6)).replace(/\.png$/, ''));
+      if (!image) return json(req, res, 404, { error: 'Nicht gefunden' });
+      res.writeHead(200, { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400' });
+      return res.end(image);
+    }
     if (path === '/api/legal') return json(req, res, 200, { name: process.env.IMPRINT_NAME ?? '', address: process.env.IMPRINT_ADDRESS ?? '', email: process.env.IMPRINT_EMAIL ?? '' });
     if (path === '/api/public') return json(req, res, 200, publicData());
     if (path === '/api/market') {

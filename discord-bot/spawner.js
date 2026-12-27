@@ -3,6 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
 import { CLAN, embed } from './setup.js';
 import { short } from './order.js';
+import { headEmojis } from './heads.js';
 
 // Alle Spawner, die es auf dem Server gibt.
 export const KNOWN = ['Skelett', 'Wither-Skelett', 'Zombie', 'Ertrunkener', 'Creeper', 'Spinne', 'Blaze', 'Böe',
@@ -53,8 +54,8 @@ export function removeSpawner(name) {
   return null;
 }
 
-export function boardMessage() {
-  const text = spawnerList().map(s => [`**${s.name}**`, s.buy && `Wir kaufen: **${s.buy}**`, s.sell && `Wir verkaufen: **${s.sell}**`, !s.buy && !s.sell && 'Preis auf Anfrage']
+export function boardMessage(emojis = {}) {
+  const text = spawnerList().map(s => [`${emojis[s.name.toLowerCase()] ? `${emojis[s.name.toLowerCase()]} ` : ''}**${s.name}**`, s.buy && `Wir kaufen: **${s.buy}**`, s.sell && `Wir verkaufen: **${s.sell}**`, !s.buy && !s.sell && 'Preis auf Anfrage']
     .filter(Boolean).join('\n')).join('\n\n') || 'Noch keine Preise eingetragen.';
   const title = `${CLAN.toUpperCase()} CLAN · SPAWNER AN- UND VERKAUF`;
   const card = embed(title, text).setFooter({ text: title }).setTimestamp();
@@ -66,10 +67,11 @@ export function boardMessage() {
 export async function updateSpawnerBoard(guild, fresh = false) {
   const channel = guild.channels.cache.get(data.channels.spawner);
   if (!channel) return false;
+  const board = boardMessage(await headEmojis(guild, Object.keys(data.spawners)));
   const old = data.spawnerBoard && await channel.messages.fetch(data.spawnerBoard).catch(() => null);
-  if (old && !fresh) await old.edit(boardMessage());
+  if (old && !fresh) await old.edit(board);
   else {
-    data.spawnerBoard = (await channel.send(boardMessage())).id;
+    data.spawnerBoard = (await channel.send(board)).id;
     save();
     await old?.delete().catch(e => console.warn(`Alte Spawner-Tafel: ${e.message}`));
   }
