@@ -11,7 +11,8 @@
 </aside>
 <div class="content">
 <header>
-  <input id="search" type="search" placeholder="Item, Spieler oder Clan suchen" aria-label="Suchen">
+  <input id="search" type="search" placeholder="Item, Spieler oder Clan suchen" aria-label="Suchen" data-en="Search item, player or clan">
+  <button id="lang" class="button ghost" type="button" lang="en">English</button>
   <button id="account" class="button ghost" type="button">Anmelden</button>
   <a id="discord" class="button" target="_blank" rel="noopener" hidden>Discord</a>
 </header>
@@ -20,12 +21,12 @@
   <div id="view"></div>
 </main>
 <footer>
-  <p class="aka">Nexo Market gehört zum MRKET-Clan. Die Preise findest du auch in der SquizyyMod. Marktdaten: GamerYTOG/nexosmp-stats, Spawner-Preise: unser Team.</p>
+  <p class="aka" data-en="Nexo Market belongs to the MRKET clan. You can also find the prices in the SquizyyMod. Market data: GamerYTOG/nexosmp-stats, spawner prices: our team.">Nexo Market gehört zum MRKET-Clan. Die Preise findest du auch in der SquizyyMod. Marktdaten: GamerYTOG/nexosmp-stats, Spawner-Preise: unser Team.</p>
   <ul>
     <li><a id="footDiscord" href="https://discord.gg/EewHrmQJQ9" target="_blank" rel="noopener">Discord</a></li>
-    <li><a href="#impressum">Impressum</a></li>
-    <li><a href="#datenschutz">Datenschutz</a></li>
-    <li><a href="#bedingungen">Nutzungsbedingungen</a></li>
+    <li><a href="#impressum" data-en="Imprint">Impressum</a></li>
+    <li><a href="#datenschutz" data-en="Privacy and cookies">Datenschutz und Cookies</a></li>
+    <li><a href="#bedingungen" data-en="Terms of use">Nutzungsbedingungen</a></li>
   </ul>
   <p class="legal" lang="en">Not an official Minecraft service. Not approved by or associated with Mojang or Microsoft.</p>
 </footer>
@@ -33,17 +34,17 @@
 </div>
 <dialog id="login">
   <form method="dialog" id="loginForm">
-    <h2>Mit der Mod anmelden</h2>
-    <p>Öffne im Spiel das Mod-Menü, Seite „Profil“. Dort steht dein Code.</p>
-    <label>Minecraft-Name<input name="name" maxlength="16" required autocomplete="username"></label>
+    <h2 data-en="Sign in with the mod">Mit der Mod anmelden</h2>
+    <p data-en="Open the mod menu in game, page “Profil”. Your code is shown there.">Öffne im Spiel das Mod-Menü, Seite „Profil“. Dort steht dein Code.</p>
+    <label><span data-en="Minecraft name">Minecraft-Name</span><input name="name" maxlength="16" required autocomplete="username"></label>
     <label>Code<input name="code" maxlength="8" required type="password" autocomplete="current-password"></label>
     <p id="loginError" role="alert"></p>
-    <div class="actions"><button class="button" value="go">Anmelden</button><button class="button ghost" value="close" formnovalidate>Abbrechen</button></div>
+    <div class="actions"><button class="button" value="go" data-en="Sign in">Anmelden</button><button class="button ghost" value="close" formnovalidate data-en="Cancel">Abbrechen</button></div>
   </form>
 </dialog>
 <div id="cookies" class="cookies" hidden>
-  <p>Wir nutzen nur ein Cookie: Es hält dich nach dem Anmelden 30 Tage eingeloggt. Kein Tracking, keine Werbung.</p>
-  <button class="button" type="button">Verstanden</button>
+  <p><span data-en="We only use what is needed: one sign-in cookie (30 days) and your language choice. No tracking, no ads.">Wir nutzen nur das Nötige: ein Anmelde-Cookie (30 Tage) und deine Sprachwahl. Kein Tracking, keine Werbung.</span> <a href="#datenschutz" data-en="More">Mehr dazu</a></p>
+  <button class="button" type="button" data-en="Got it">Verstanden</button>
 </div>
 <script src="/space.js"></script>
 <script src="/app.js"></script>
