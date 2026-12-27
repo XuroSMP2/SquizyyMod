@@ -2,6 +2,10 @@
 const STATS = 'https://raw.githubusercontent.com/GamerYTOG/nexosmp-stats/main/stats.json';
 let cache = null, loaded = 0, pending = null;
 
+// Vom Clan festgelegter Termin (1.1.2027, 0 Uhr deutscher Zeit). Danach gilt wieder der Termin aus den Serverdaten.
+const NEXT_META = Date.parse('2027-01-01T00:00:00+01:00');
+export const nextMeta = (fromServer, now = Date.now()) => now < NEXT_META ? NEXT_META : fromServer ?? null;
+
 export function shape(d, now = Date.now()) {
   const price = Object.fromEntries(d.items.map(i => [i[0], i[2]]));
   const orders = d.orders.map(o => ({ item: o.item, owner: o.owner, price: o.price, open: o.amount - (o.delivered ?? 0), market: price[o.item] ?? null }))
@@ -15,7 +19,7 @@ export function shape(d, now = Date.now()) {
     .filter(f => f.profit > 0).sort((a, b) => b.profit - a.profit).slice(0, 25);
   return {
     updated: now, players: d.registered,
-    meta: { next: d.meta?.next ?? null, items: (d.meta?.items ?? []).map(m => ({ item: m.item, mult: m.mult, price: m.price })) }, auctions, orders, flips,
+    meta: { next: nextMeta(d.meta?.next), items: (d.meta?.items ?? []).map(m => ({ item: m.item, mult: m.mult, price: m.price })) }, auctions, orders, flips,
     items: d.items.filter(i => i[2] >= 0).map(i => ({ item: i[0], base: i[1], price: i[2] })),
     clans: d.clanlist.map(c => ({ name: c.name, tag: c.tag, max: c.max, members: c.members.length, leader: c.members.find(m => m.role === 'LEADER')?.name ?? '' }))
       .sort((a, b) => b.members - a.members),

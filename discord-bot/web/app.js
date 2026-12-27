@@ -74,6 +74,7 @@ const views = {
         Object.assign(el('a', 'button ghost', 'Flips finden'), { href: '#flips' })));
     const farm = data.farm.length && el('section', 'panel farm', el('h2', '', 'Wir kaufen automatische Farmen'),
       el('p', '', 'Gerade besonders gesucht. Anbieten kannst du deine Farm per Ticket im Discord.'),
+      el('p', '', data.meta?.next ? `Nächste Meta am ${new Date(data.meta.next).toLocaleDateString('de-DE')}.` : ''),
       table(data.farm.filter(f => matches(f.name)), [['Farm', f => f.name + '-Farm'], ['Meta', f => '×' + f.mult, 'num gold']]));
     return el('div', 'start', ...($('search').value ? [] : [hero]), ...(farm ? [farm] : []),
       el('h2', '', 'Gefragte Items'), chips.length ? el('div', 'chips', ...chips) : empty(),

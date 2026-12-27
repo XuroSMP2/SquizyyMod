@@ -19,7 +19,7 @@ export const farmItems = ({ meta } = {}) => (meta?.items ?? []).filter(m => Obje
 
 export function farmText(stats) {
   const hot = farmItems(stats).map(f => `🔥 **${f.name}-Farm** (×${f.mult.toLocaleString('de-DE')})`);
-  const next = stats.meta?.next ? `\nNächste Meta <t:${Math.floor(stats.meta.next / 1000)}:R>` : '';
+  const next = stats.meta?.next ? `\nNächste Meta am <t:${Math.floor(stats.meta.next / 1000)}:D> (<t:${Math.floor(stats.meta.next / 1000)}:R>)` : '';
   return 'Wir kaufen **automatische Farmen**, die pro Stunde große Mengen herstellen.\n\n'
     + (hot.length ? `**Gerade besonders gesucht**\n${hot.join('\n')}${next}\n\n` : '')
     + 'Du willst deine Farm verkaufen? Öffne unten ein Ticket und fülle das Formular aus.';
