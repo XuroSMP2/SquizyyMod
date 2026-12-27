@@ -9,6 +9,7 @@ import { spawnerList } from './spawner.js';
 import { market } from './market.js';
 import * as twitch from './twitch.js';
 import { head } from './heads.js';
+import { itemImage } from './items.js';
 
 // Einladung zum Clan-Discord. Eine Railway-Variable DISCORD_INVITE hat Vorrang.
 const invite = () => process.env.DISCORD_INVITE || 'https://discord.gg/EewHrmQJQ9';
@@ -24,6 +25,8 @@ export const publicData = () => ({
   // Die Mod zeigt Spawner zusammen mit den Marktpreisen.
   prices: [...spawnerList().map(s => ({ item: `${s.name}-Spawner`, price: spawnerPrice(s) })), ...priceList()]
 });
+
+const SKULLS = { skeleton_skull: 'skelett', wither_skeleton_skull: 'wither-skelett', zombie_head: 'zombie', creeper_head: 'creeper' };
 
 // Nur diese Dateien werden ausgeliefert.
 const FILES = {
@@ -70,8 +73,11 @@ export const startApi = port => createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
-    if (path.startsWith('/head/')) {
-      const image = await head(decodeURIComponent(path.slice(6)).replace(/\.png$/, ''));
+    if (path.startsWith('/head/') || path.startsWith('/item/')) {
+      const id = decodeURIComponent(path.slice(6)).replace(/\.png$/, '');
+      // Köpfe als Item zeigen dasselbe Gesicht wie die Spawner.
+      const skull = SKULLS[id];
+      const image = await (path.startsWith('/head/') || skull ? head(skull ?? id) : itemImage(id));
       if (!image) return json(req, res, 404, { error: 'Nicht gefunden' });
       res.writeHead(200, { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400' });
       return res.end(image);

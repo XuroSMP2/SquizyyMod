@@ -52,6 +52,17 @@ function planet(name) {
   e.setAttribute('aria-hidden', 'true');
   return e;
 }
+// Item-Bild; gibt es keins, bleibt die Buchstaben-Kachel.
+function icon(item) {
+  const img = el('img', 'itemimg');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.src = `/item/${encodeURIComponent(String(item).replace('minecraft:', '').toLowerCase())}.png`;
+  img.onerror = () => img.replaceWith(slot(item));
+  return img;
+}
+// Bild und Name in einer Tabellenzelle.
+const named = (item, name = title(item)) => el('span', 'named', icon(item), name);
 // Kopf des Mobs; ohne Bild bleibt der Planet.
 function mobHead(name) {
   const img = el('img', 'mobhead');
@@ -71,13 +82,13 @@ function feed(heading, link, rows) {
   more.href = '#' + link;
   return el('section', 'panel', el('div', 'head', el('h2', '', heading), more), rows.length ? el('ul', 'feed', ...rows) : empty());
 }
-const entry = (item, name, amount, price, who, sub) => el('li', '', slot(item), el('b', '', name), el('span', 'amount', 'x' + num(amount)),
+const entry = (item, name, amount, price, who, sub) => el('li', '', icon(item), el('b', '', name), el('span', 'amount', 'x' + num(amount)),
   el('span', 'up', money(price)), el('span', 'who', who, el('small', '', sub)));
 
 const views = {
   start() {
     const chips = popular().filter(i => matches(title(i))).map(item => {
-      const b = el('button', 'chip', slot(item), title(item));
+      const b = el('button', 'chip', icon(item), title(item));
       b.onclick = () => { $('search').value = title(item); location.hash = 'items'; };
       return b;
     });
@@ -94,7 +105,7 @@ const views = {
     const farm = data.farm.length && el('section', 'panel farm', el('h2', '', t('Wir kaufen automatische Farmen', 'We buy automatic farms')),
       el('p', '', t('Gerade besonders gesucht. Anbieten kannst du deine Farm per Ticket im Discord.', 'Most wanted right now. Offer your farm with a ticket on Discord.')),
       el('p', '', data.meta?.next ? `${t('Nächste Meta am', 'Next meta on')} ${new Date(data.meta.next).toLocaleDateString(locale())}.` : ''),
-      table(data.farm.filter(f => matches(f.name, title(f.item))), [['Farm', f => t(f.name + '-Farm', title(f.item) + ' farm')], ['Meta', f => '×' + f.mult, 'num gold']]));
+      table(data.farm.filter(f => matches(f.name, title(f.item))), [['Farm', f => named(f.item, t(f.name + '-Farm', title(f.item) + ' farm'))], ['Meta', f => '×' + f.mult, 'num gold']]));
     return el('div', 'start', ...($('search').value ? [] : [hero]), ...(farm ? [farm] : []),
       el('h2', '', t('Gefragte Items', 'Popular items')), chips.length ? el('div', 'chips', ...chips) : empty(),
       el('div', 'stats', stat(t('Auktionen', 'Auctions'), data.auctions.length, 'auktionen'), stat(t('Aufträge', 'Orders'), data.orders.length, 'auftraege'),
@@ -114,18 +125,18 @@ const views = {
     return el('div', 'board', ...list.map(s => el('article', '', mobHead(s.name), el('h2', '', mob(s.name)), price(t('Wir kaufen', 'We buy'), s.buy, 'buy'), price(t('Wir verkaufen', 'We sell'), s.sell, 'sell'))));
   },
   auktionen: () => table(data.auctions.filter(a => matches(title(a.item), a.title ?? '', a.seller)), [
-    ['Item', a => a.title ? `${a.title} (${title(a.item)})` : title(a.item)], [t('Menge', 'Amount'), a => num(a.amount), 'num'],
+    ['Item', a => named(a.item, a.title ? `${a.title} (${title(a.item)})` : title(a.item))], [t('Menge', 'Amount'), a => num(a.amount), 'num'],
     [t('Preis', 'Price'), a => money(a.price), 'num gold'], [t('Art', 'Type'), a => a.buyNow ? t('Sofortkauf', 'Buy now') : t('Gebot', 'Bid')],
     [t('Verkäufer', 'Seller'), a => a.seller], [t('Endet in', 'Ends in'), a => left(a.ends), 'num']]),
   auftraege: () => table(data.orders.filter(o => matches(title(o.item), o.owner)), [
-    ['Item', o => title(o.item)], [t('Offen', 'Open'), o => num(o.open), 'num'], [t('Pro Stück', 'Each'), o => money(o.price), 'num gold'],
+    ['Item', o => named(o.item)], [t('Offen', 'Open'), o => num(o.open), 'num'], [t('Pro Stück', 'Each'), o => money(o.price), 'num gold'],
     [t('Marktpreis', 'Market price'), o => o.market === null ? '–' : money(o.market), 'num'], [t('Gesamt', 'Total'), o => money(o.price * o.open), 'num'],
     [t('Auftraggeber', 'Buyer'), o => o.owner]]),
   flips: () => table(data.flips.filter(f => matches(title(f.item), f.seller)), [
-    ['Item', f => title(f.item)], [t('Menge', 'Amount'), f => num(f.amount), 'num'], [t('Kaufen für', 'Buy for'), f => money(f.buy), 'num'],
+    ['Item', f => named(f.item)], [t('Menge', 'Amount'), f => num(f.amount), 'num'], [t('Kaufen für', 'Buy for'), f => money(f.buy), 'num'],
     [t('Gewinn', 'Profit'), f => '+' + money(f.profit), 'num up'], [t('Verkäufer', 'Seller'), f => f.seller]]),
   items: () => table(data.items.filter(i => matches(title(i.item), i.item)), [
-    ['Item', i => title(i.item)], [t('Marktpreis', 'Market price'), i => money(i.price), 'num gold'], [t('Grundpreis', 'Base price'), i => money(i.base), 'num'],
+    ['Item', i => named(i.item)], [t('Marktpreis', 'Market price'), i => money(i.price), 'num gold'], [t('Grundpreis', 'Base price'), i => money(i.base), 'num'],
     [t('Änderung', 'Change'), i => {
       if (!(i.base > 0)) return '–';
       const p = (i.price / i.base - 1) * 100;
@@ -135,10 +146,10 @@ const views = {
     if (!me) return el('p', 'empty', t('Melde dich mit deinem Code aus der Mod an, dann siehst du hier deine Auktionen und Aufträge.', 'Sign in with your code from the mod to see your auctions and orders here.'));
     const mine = name => String(name).toLowerCase() === me.toLowerCase();
     return el('div', '', el('h2', '', t('Deine Auktionen', 'Your auctions')), table(data.auctions.filter(a => mine(a.seller) && matches(title(a.item))), [
-      ['Item', a => title(a.item)], [t('Menge', 'Amount'), a => num(a.amount), 'num'], [t('Preis', 'Price'), a => money(a.price), 'num gold'],
+      ['Item', a => named(a.item)], [t('Menge', 'Amount'), a => num(a.amount), 'num'], [t('Preis', 'Price'), a => money(a.price), 'num gold'],
       [t('Endet in', 'Ends in'), a => left(a.ends), 'num']]),
       el('h2', 'gap', t('Deine Aufträge', 'Your orders')), table(data.orders.filter(o => mine(o.owner) && matches(title(o.item))), [
-      ['Item', o => title(o.item)], [t('Offen', 'Open'), o => num(o.open), 'num'], [t('Pro Stück', 'Each'), o => money(o.price), 'num gold']]));
+      ['Item', o => named(o.item)], [t('Offen', 'Open'), o => num(o.open), 'num'], [t('Pro Stück', 'Each'), o => money(o.price), 'num gold']]));
   },
   clans: () => table(data.clans.filter(c => matches(c.name, c.tag, c.leader)), [
     ['Clan', c => c.name], [t('Kürzel', 'Tag'), c => c.tag], [t('Mitglieder', 'Members'), c => `${c.members} / ${c.max}`, 'num'], [t('Leitung', 'Leader'), c => c.leader]]),

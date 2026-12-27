@@ -155,3 +155,6 @@ footer{width:100%;margin:30px 0 0}
 .board article .mobhead{display:block;width:66px;height:66px;margin:6px 0 12px;filter:drop-shadow(0 0 12px #b07cff88)}
 .brand{font-size:29px;padding-left:4px;padding-right:0;gap:7px}
 .herologo{display:block;width:128px;height:128px;border-radius:50%;box-shadow:0 0 30px #b07cff88;margin-bottom:14px}
+.itemimg{width:32px;height:32px;flex:none;object-fit:cover;object-position:top;image-rendering:pixelated}
+.named{display:flex;align-items:center;gap:8px}
+.named .itemimg,.named .slot{width:24px;height:24px;font-size:10px}
