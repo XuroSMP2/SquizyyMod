@@ -6,7 +6,7 @@ import { embed, restyle } from './setup.js';
 import { data, save } from './store.js';
 import { checkTwitch } from './twitch.js';
 import { startApi } from './api.js';
-import { seedSpawners, updateSpawnerBoard } from './spawner.js';
+import { applyInflation, seedSpawners, updateSpawnerBoard } from './spawner.js';
 import { updateFarmBoard } from './farm.js';
 import { postSuggestion } from './suggest.js';
 import { cleanVoices, voiceUpdate } from './voice.js';
@@ -55,6 +55,7 @@ async function start(members = true, content = true) {
     console.log(`Online als ${client.user.tag} auf ${guild.name}`);
     const every = (ms, task) => { const run = () => task().catch(e => console.error(e.message)); run(); setInterval(run, ms); };
     seedSpawners();
+    applyInflation();
     await cleanVoices(guild).catch(e => console.warn(`Voice: ${e.message}`));
     // Ein neues Design einmal von selbst übernehmen, ohne auf /setup zu warten.
     if (data.design !== 2) restyle(guild).then(r => {
@@ -64,6 +65,7 @@ async function start(members = true, content = true) {
     }).catch(e => console.error(e.message));
     await updateSpawnerBoard(guild).catch(e => console.error(e.message));
     every(5 * 60_000, () => updateFarmBoard(guild));
+    every(30_000, async () => { if (applyInflation()) await updateSpawnerBoard(guild); });
     every(3_600_000, () => postSuggestion(guild));
     every(15_000, () => endGiveaways(client));
     every(60_000, () => checkTwitch(guild));

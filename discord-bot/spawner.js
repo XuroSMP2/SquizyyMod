@@ -46,6 +46,19 @@ export function seedSpawners() {
   save();
 }
 
+// Skelli-Inflation ab 1.1.2027, 0 Uhr deutscher Zeit: Verkauf 5,5m, Ankauf wie immer 80 % davon.
+const INFLATION = Date.parse('2027-01-01T00:00:00+01:00');
+
+/** Setzt den neuen Preis genau einmal. true, wenn sich gerade etwas geändert hat. */
+export function applyInflation(now = Date.now()) {
+  const spawner = data.spawners.skelett;
+  if (data.inflation || now < INFLATION || !spawner) return false;
+  Object.assign(spawner, { buy: short(5_500_000 * BUY_SHARE), sell: short(5_500_000) });
+  data.inflation = true;
+  save();
+  return true;
+}
+
 export function removeSpawner(name) {
   const id = name.trim().toLowerCase();
   if (!data.spawners[id]) return 'Diesen Spawner gibt es nicht auf der Tafel.';
