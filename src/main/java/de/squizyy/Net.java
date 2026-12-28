@@ -11,13 +11,13 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Freunde und Chats über die Netlify-Function (regelmäßiges Abfragen). */
+/** Freunde und Login-Code über die Netlify-Function (regelmäßiges Abfragen). */
 public final class Net {
     static volatile boolean online;
     static volatile String code = "";
     static volatile String status = "Noch nicht verbunden";
-    static final List<String> global = new ArrayList<>(), clan = new ArrayList<>(), friends = new ArrayList<>();
-    private static final Set<String> seen = new HashSet<>(), requests = new HashSet<>();
+    static final List<String> friends = new ArrayList<>();
+    private static final Set<String> requests = new HashSet<>();
     private static volatile String token;
     private static volatile boolean busy;
     private static long since, nextPoll;
@@ -46,7 +46,7 @@ public final class Net {
         if (busy || now < nextPoll) return;
         if (url().isEmpty()) { status = "Netlify-Adresse unter Optionen eintragen"; nextPoll = now + 5000; return; }
         busy = true;
-        // Nur bei offenem Freunde- oder Chat-Reiter oft abfragen, sonst Netlify-Credits sparen.
+        // Nur bei offenem Freunde-Reiter oft abfragen, sonst Netlify-Credits sparen.
         var screen = Minecraft.getInstance().screen;
         nextPoll = now + (screen instanceof MenuScreen && MenuScreen.chatTab() ? 8000 : 30_000);
         if (token == null) login();
@@ -121,17 +121,6 @@ public final class Net {
     private static void apply(JsonObject o) {
         Minecraft.getInstance().execute(() -> {
             since = o.get("now").getAsLong();
-            for (JsonElement e : o.getAsJsonArray("messages")) {
-                JsonObject m = e.getAsJsonObject();
-                if (!seen.add(m.get("id").getAsString())) continue;
-                boolean isClan = m.has("clan") && !m.get("clan").isJsonNull();
-                String line = (isClan ? "§a[Clan] " : "§b[Global] ") + "§f" + m.get("from").getAsString() + (Trusted.logo(m.get("from").getAsString()) == null ? "" : " " + Trusted.logo(m.get("from").getAsString()))
-                    + ": " + m.get("text").getAsString().replace("§", "");
-                List<String> list = isClan ? clan : global;
-                list.add(line);
-                if (list.size() > 50) list.remove(0);
-                say(line);
-            }
             friends.clear();
             for (JsonElement e : o.getAsJsonArray("friends")) {
                 JsonObject f = e.getAsJsonObject();

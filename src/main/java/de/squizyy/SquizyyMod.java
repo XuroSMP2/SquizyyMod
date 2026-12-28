@@ -70,8 +70,6 @@ public class SquizyyMod implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("squizyymod", "hud"), (g, delta) -> { hud(g); Events.hud(g); });
 
         ClientCommandRegistrationCallback.EVENT.register((d, access) -> {
-            text(d, "gc", s -> Net.send("t", "chat", "ch", "global", "text", s));
-            text(d, "cc", s -> Net.send("t", "chat", "ch", "clan", "text", s));
             text(d, "preis", s -> {
                 var l = Data.priceLines(s.toLowerCase(Locale.ROOT).replace(' ', '_'));
                 Net.say("§6" + s + ": " + (l.isEmpty() ? "keine Daten" : String.join(" | ", l)));

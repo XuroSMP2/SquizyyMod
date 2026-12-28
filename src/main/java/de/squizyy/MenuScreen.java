@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
@@ -34,10 +34,10 @@ public class MenuScreen extends Screen {
     private int step, community;
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
-        new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
+        new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
         new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD)};
 
-    static boolean chatTab() { return tab >= 4 && tab <= 6; }
+    static boolean chatTab() { return tab == 4; }
 
     public MenuScreen() { super(Component.literal("SquizyyMod")); }
 
@@ -80,9 +80,9 @@ public class MenuScreen extends Screen {
                 int third = (cw - 8) / 3;
                 button("Auktion", cx, y, third, () -> open(2));
                 button("Giveaway", cx + third + 4, y, third, () -> open(3));
-                button("Chat", cx + 2 * third + 8, y, third, () -> open(5));
+                button("Freunde", cx + 2 * third + 8, y, third, () -> open(4));
             }
-            case 1, 7 -> box(tab == 1 ? "Item suchen..." : "Spielername...", cx, y, cw, 40);
+            case 1, 5 -> box(tab == 1 ? "Item suchen..." : "Spielername...", cx, y, cw, 40);
             case 2 -> {
                 String say = "Ansagen: " + (Options.get("announce", "false").equals("true") ? "§aAN" : "§cAUS");
                 Runnable toggleSay = () -> {
@@ -147,24 +147,20 @@ public class MenuScreen extends Screen {
                 button("Add/Annehmen", cx + cw - 144, y, 86, () -> friend("add"));
                 button("Entfernen", cx + cw - 54, y, 54, () -> friend("remove"));
             }
-            case 5, 6 -> {
-                box("Nachricht...", cx, y, cw - 60, 200);
-                button("Senden", cx + cw - 56, y, 56, this::chat);
-            }
-            case 8 -> {
+            case 6 -> {
                 box("Spielername (leer = Team & Kopfgelder)", cx, y2, cw, 16);
                 int third = (cw - 8) / 3;
                 button("Freund", cx, y, third, () -> Features.note(value(0), "freund"));
                 button("Feind", cx + third + 4, y, third, () -> Features.note(value(0), "feind"));
                 button("Neutral", cx + 2 * third + 8, y, third, () -> Features.note(value(0), "neutral"));
             }
-            case 9 -> {
+            case 7 -> {
                 boolean auto = Options.on("autoupdate");
                 int half = (cw - 4) / 2;
                 button("Auto-Update: " + (auto ? "§aAN" : "§cAUS"), cx, y, half, () -> { Options.toggle("autoupdate"); rebuildWidgets(); });
                 button("Jetzt prüfen", cx + half + 4, y, half, Update::check);
             }
-            case 11 -> {
+            case 9 -> {
                 Net.loadCode(false);
                 int third = (cw - 8) / 3;
                 button(showCode ? "Verstecken" : "Anzeigen", cx, y, third, () -> { showCode = !showCode; rebuildWidgets(); });
@@ -173,7 +169,7 @@ public class MenuScreen extends Screen {
                 });
                 button("Neuer Code", cx + 2 * third + 8, y, third, () -> Net.loadCode(true));
             }
-            case 12 -> {
+            case 10 -> {
                 Community.refresh();
                 community = Community.version;
                 int half = (cw - 4) / 2;
@@ -182,7 +178,7 @@ public class MenuScreen extends Screen {
                     if (!Community.link("invite").isEmpty()) minecraft.keyboardHandler.setClipboard(Community.link("invite"));
                 });
             }
-            case 13 -> {
+            case 11 -> {
                 Community.refresh();
                 community = Community.version;
                 String[][] media = {{"Twitch", "twitch"}, {"TikTok", "tiktok"}, {"YouTube", "youtube"}};
@@ -191,7 +187,7 @@ public class MenuScreen extends Screen {
                     if (!Community.link(key).isEmpty()) button("Öffnen", cx + cw - 66, top + 39 + i * 28, 60, () -> openLink(key));
                 }
             }
-            case 14 -> {
+            case 12 -> {
                 String[][] pvp = {{"Anti-Break", "antibreak"}, {"LowShield", "lowshield"}, {"LowFire", "lowfire"}};
                 for (int i = 0; i < pvp.length; i++) {
                     String key = pvp[i][1];
@@ -219,14 +215,14 @@ public class MenuScreen extends Screen {
                 button("Speichern & neu verbinden", cx, top + 185, 150, () -> Net.setUrl(value(0)));
             }
         }
-        if (!boxes.isEmpty() && tab != 10) setInitialFocus(boxes.get(0));
+        if (!boxes.isEmpty() && tab != 8) setInitialFocus(boxes.get(0));
     }
 
     private void open(int t) { tab = t; scroll = 0; rebuildWidgets(); }
 
     @Override public void tick() {
         if (tab == 2 && wasAuction != Events.auction) rebuildWidgets();
-        if (tab == 12 || tab == 13) {
+        if (tab == 10 || tab == 11) {
             Community.refresh();
             if (community != Community.version) rebuildWidgets();
         }
@@ -239,11 +235,6 @@ public class MenuScreen extends Screen {
 
     private void friend(String action) {
         if (!value(0).isEmpty()) Net.send("t", action, "name", value(0));
-        boxes.get(0).setValue("");
-    }
-
-    private void chat() {
-        if (!value(0).isEmpty()) Net.send("t", "chat", "ch", tab == 5 ? "global" : "clan", "text", value(0));
         boxes.get(0).setValue("");
     }
 
@@ -263,7 +254,6 @@ public class MenuScreen extends Screen {
     @Override public boolean keyPressed(KeyEvent event) {
         if (event.isConfirmation() && !boxes.isEmpty()) {
             if (tab == 4) friend("add");
-            if (tab == 5 || tab == 6) chat();
             return true;
         }
         return super.keyPressed(event);
@@ -278,8 +268,8 @@ public class MenuScreen extends Screen {
         List<String> out = new ArrayList<>();
         switch (tab) {
             case 1 -> out.addAll(Features.itemDetails(detail));
-            case 8 -> out.addAll(Features.profile(value(0)));
-            case 9 -> {
+            case 6 -> out.addAll(Features.profile(value(0)));
+            case 7 -> {
                 out.add("Update: " + Update.status);
                 out.addAll(Update.meta);
             }
@@ -304,9 +294,7 @@ public class MenuScreen extends Screen {
                 Events.entries.forEach((n, t) -> out.add(n + (t > 1 ? " §dx" + t : "")));
             }
             case 4 -> out.addAll(Net.friends);
-            case 5 -> out.addAll(Net.global);
-            case 6 -> out.addAll(Net.clan);
-            case 7 -> {
+            case 5 -> {
                 JsonObject all = Data.stats.getAsJsonObject("top");
                 if (all == null) return List.of("Lade Daten...");
                 String search = value(0).toLowerCase(Locale.ROOT);
@@ -505,25 +493,25 @@ public class MenuScreen extends Screen {
 
     private void content(GuiGraphics g) {
         if (tab == 0) { home(g); return; }
-        if (tab == 11) { profile(g); return; }
-        if (tab == 12) { discord(g); return; }
-        if (tab == 13) { media(g); return; }
-        if (tab == 14) {
+        if (tab == 9) { profile(g); return; }
+        if (tab == 10) { discord(g); return; }
+        if (tab == 11) { media(g); return; }
+        if (tab == 12) {
             g.drawString(font, font.plainSubstrByWidth("Schützt Werkzeuge und Waffen vor dem Zerbrechen.", cw), cx, top + 132, GRAY);
             return;
         }
         if (tab == 1 && detail == null) { prices(g); return; }
-        if (tab == 10) {
+        if (tab == 8) {
             g.drawString(font, "NETLIFY-ADRESSE", cx, top + 156, GRAY);
             g.drawString(font, font.plainSubstrByWidth(Net.status, cw), cx, top + 210, GRAY);
             return;
         }
         List<String> list = lines();
-        int bottom = tab == 2 || tab == 3 ? 76 : tab == 8 ? 54 : 32;
+        int bottom = tab == 2 || tab == 3 ? 76 : tab == 6 ? 54 : 32;
         int rows = Math.max(1, (h - 34 - bottom) / 14);
         int max = Math.max(0, list.size() - rows);
         scroll = Math.min(scroll, max);
-        int start = tab == 5 || tab == 6 ? max - scroll : scroll;
+        int start = scroll;
         for (int i = 0; i < rows && start + i < list.size(); i++) {
             int y = top + 34 + i * 14;
             Ui.round(g, cx, y, cw - 6, 13, Ui.tone((start + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
@@ -532,7 +520,7 @@ public class MenuScreen extends Screen {
         scrollbar(g, top + 34, rows * 14, list.size(), rows, start);
         if (list.isEmpty()) {
             g.renderItem(ICONS[tab], cx + cw / 2 - 8, top + h / 2 - 30);
-            g.drawCenteredString(font, !Net.online && tab >= 4 && tab <= 6 ? "§cOffline: siehe Optionen" : "Noch nichts da.",
+            g.drawCenteredString(font, !Net.online && tab == 4 ? "§cOffline: siehe Optionen" : "Noch nichts da.",
                 cx + cw / 2, top + h / 2 - 8, GRAY);
         }
     }
