@@ -12,6 +12,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 9.6.0 }
       - run: gradle build
+      - name: Prüfen, ob die Ziele der Mixins existieren
+        if: github.ref != 'refs/heads/main'
+        run: |
+          J=$(find . "$HOME/.gradle" -name '*minecraft*.jar' ! -name '*sources*' | grep -i merged | head -1)
+          echo "$J"
+          javap -p -classpath "$J" net.minecraft.client.renderer.ItemInHandRenderer | grep renderArmWithItem
+          javap -p -classpath "$J" net.minecraft.client.renderer.ScreenEffectRenderer | grep renderFire
       - uses: actions/upload-artifact@v4
         with: { name: SquizyyMod, path: build/libs/*.jar }
       - name: Release veröffentlichen

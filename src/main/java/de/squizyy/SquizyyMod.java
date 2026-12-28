@@ -41,6 +41,7 @@ public class SquizyyMod implements ClientModInitializer {
         CalcWidget.init();
         Events.init();
         Features.init();
+        AntiBreak.init();
         Data.refresh();
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("squizyymod", "main"));
         var key = KeyBindingHelper.registerKeyBinding(new KeyMapping("SquizyyMod Menü", InputConstants.KEY_M, category));

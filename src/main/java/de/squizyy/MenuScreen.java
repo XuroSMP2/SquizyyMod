@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Global", "Clan", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
@@ -35,7 +35,7 @@ public class MenuScreen extends Screen {
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
         new ItemStack(Items.SHIELD), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
-        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX)};
+        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD)};
 
     static boolean chatTab() { return tab >= 4 && tab <= 6; }
 
@@ -190,6 +190,16 @@ public class MenuScreen extends Screen {
                     String key = media[i][1];
                     if (!Community.link(key).isEmpty()) button("Öffnen", cx + cw - 66, top + 39 + i * 28, 60, () -> openLink(key));
                 }
+            }
+            case 14 -> {
+                String[][] pvp = {{"Anti-Break", "antibreak"}, {"LowShield", "lowshield"}, {"LowFire", "lowfire"}};
+                for (int i = 0; i < pvp.length; i++) {
+                    String key = pvp[i][1];
+                    button(pvp[i][0] + ": " + (Options.on(key) ? "§aAN" : "§cAUS"), cx, top + 34 + i * 23, cw,
+                        () -> { Options.toggle(key); rebuildWidgets(); });
+                }
+                button("Anti-Break stoppt ab: " + AntiBreak.limit() + " Haltbarkeit", cx, top + 34 + 3 * 23, cw,
+                    () -> { AntiBreak.nextLimit(); rebuildWidgets(); });
             }
             default -> {
                 String[][] keys = {{"HUD", "hud"}, {"Koordinaten", "coords"}, {"Tooltip-Preise", "tooltip"}, {"Killstreak", "streak"},
@@ -498,6 +508,10 @@ public class MenuScreen extends Screen {
         if (tab == 11) { profile(g); return; }
         if (tab == 12) { discord(g); return; }
         if (tab == 13) { media(g); return; }
+        if (tab == 14) {
+            g.drawString(font, font.plainSubstrByWidth("Schützt Werkzeuge und Waffen vor dem Zerbrechen.", cw), cx, top + 132, GRAY);
+            return;
+        }
         if (tab == 1 && detail == null) { prices(g); return; }
         if (tab == 10) {
             g.drawString(font, "NETLIFY-ADRESSE", cx, top + 156, GRAY);
