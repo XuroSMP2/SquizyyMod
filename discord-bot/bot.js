@@ -13,6 +13,8 @@ import { ingame, joinForm, setIngameNick } from './nick.js';
 import { farmCard, farmForm, updateFarmBoard } from './farm.js';
 import { market } from './market.js';
 import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
+import { itemSuggestions, marketCommand, onMarket } from './market-command.js';
+import { claim } from './plus.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
 export const commands = [
@@ -42,6 +44,7 @@ export const commands = [
   new SlashCommandBuilder().setName('verify').setDescription('Mit deinem Code aus der Mod verifizieren')
     .addStringOption(o => o.setName('name').setDescription('Dein Minecraft-Name').setMaxLength(16).setRequired(true))
     .addStringOption(o => o.setName('code').setDescription('Code aus dem Mod-Menü, Seite „Profil“').setMaxLength(8).setRequired(true)),
+  marketCommand,
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
     .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
@@ -230,6 +233,7 @@ async function verifyPlayer(i) {
   for (const [user, other] of Object.entries(data.links)) if (other.toLowerCase() === id) delete data.links[user];
   data.links[i.user.id] = mc;
   save();
+  claim(i.user.id);
   const role = findRole(i.guild, 'member');
   if (role) await i.member.roles.add(role);
   const renamed = await setIngameNick(i.member, mc);
@@ -238,6 +242,7 @@ async function verifyPlayer(i) {
 
 async function onCommand(i) {
   const name = i.commandName;
+  if (name === 'market') return onMarket(i);
   if (name === 'preise') return i.reply({ embeds: [priceEmbed()], flags: MessageFlags.Ephemeral });
   if (name === 'bewertungen') return i.reply({ embeds: [ratings(i.options.getUser('haendler'))], flags: MessageFlags.Ephemeral });
   if (name === 'verify') {
@@ -321,6 +326,7 @@ export async function handle(i) {
   try {
     if (i.isAutocomplete()) {
       const typed = i.options.getFocused().toLowerCase();
+      if (i.commandName === 'market') return await i.respond(await itemSuggestions(typed));
       if (i.commandName === 'panel') return await i.respond(panelChoices(i.guild).filter(c => c.name.toLowerCase().includes(typed)).slice(0, 25));
       const names = i.commandName !== 'spawner' ? priceList().map(p => p.item)
         : [...new Set([...spawnerList().map(s => s.name), ...(i.options.getSubcommand() === 'entfernen' ? [] : KNOWN)])];

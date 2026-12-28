@@ -165,6 +165,8 @@ public final class Features {
         List<String> out = new ArrayList<>();
         out.add("§6§l" + id + " §7(Klick auf \"Preise\" = zurück)");
         out.addAll(Data.priceLines(id));
+        out.add("§7Preisalarm: /alarm " + id.replace('_', ' ') + " <preis>");
+        if (id.equals("spawner")) for (var s : Spawners.all()) out.addAll(Spawners.lines(s, 1));
         out.add("§6GÜNSTIGSTE ANGEBOTE (pro Stück)");
         list("ah").stream().filter(a -> a.get("item").getAsString().equals(id) && a.get("buyNow").getAsDouble() > 0)
             .sorted(Comparator.comparingDouble(a -> a.get("buyNow").getAsDouble() / a.get("amount").getAsInt())).limit(5)

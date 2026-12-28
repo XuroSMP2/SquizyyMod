@@ -158,3 +158,20 @@ footer{width:100%;margin:30px 0 0}
 .itemimg{width:32px;height:32px;flex:none;object-fit:cover;object-position:top;image-rendering:pixelated}
 .named{display:flex;align-items:center;gap:8px}
 .named .itemimg,.named .slot{width:24px;height:24px;font-size:10px}
+
+/* Market+, Item-Info, Portfolio und Preisalarm */
+button.link{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+button.link:hover{text-decoration:underline}
+.named .mobhead{width:24px;height:24px}
+form.inline{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+form.inline label{flex:1 1 150px;margin:0;color:var(--soft)}
+form.inline input,#item input[type=number]{display:block;width:100%;margin-top:4px;padding:9px 12px;font:inherit;color:var(--text);background:#0b0822;border:1px solid var(--line);border-radius:8px}
+form.inline .message{flex-basis:100%;margin:0;color:var(--soft)}
+.facts{list-style:none;margin:10px 0;padding:0}
+.facts li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
+.facts b{white-space:nowrap}
+.note{color:var(--soft);font-size:.9em}
+#item{width:min(460px,94vw);max-height:90vh}
+#item h2{margin-top:0}
+#item form.inline{margin:12px 0}
+.board article .button{margin-top:10px;width:100%}

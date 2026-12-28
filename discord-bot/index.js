@@ -1,3 +1,4 @@
+import { sendAlarms } from './market-command.js';
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { watch } from './extras.js';
 import { forget, remember, restore } from './keep.js';
@@ -69,6 +70,9 @@ async function start(members = true, content = true) {
     every(3_600_000, () => postSuggestion(guild));
     every(15_000, () => endGiveaways(client));
     every(60_000, () => checkTwitch(guild));
+    every(60_000, () => sendAlarms(client));
+    // Der Spawner-Gewinn auf der Tafel folgt den Marktpreisen.
+    every(3_600_000, () => updateSpawnerBoard(guild));
   });
   try {
     await client.login(DISCORD_TOKEN);

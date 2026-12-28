@@ -1,4 +1,6 @@
 // Spawner-Ankauf und -Verkauf: Preise setzen und die Tafel im Kanal aktuell halten.
+import { market } from './market.js';
+import { spawnerInfo } from './plus.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { data, save } from './store.js';
 import { CLAN, embed } from './setup.js';
@@ -67,8 +69,8 @@ export function removeSpawner(name) {
   return null;
 }
 
-export function boardMessage(emojis = {}) {
-  const text = spawnerList().map(s => [`${emojis[s.name.toLowerCase()] ? `${emojis[s.name.toLowerCase()]} ` : ''}**${s.name}**`, s.buy && `Wir kaufen: **${s.buy}**`, s.sell && `Wir verkaufen: **${s.sell}**`, !s.buy && !s.sell && 'Preis auf Anfrage']
+export function boardMessage(emojis = {}, profit = {}) {
+  const text = spawnerList().map(s => [`${emojis[s.name.toLowerCase()] ? `${emojis[s.name.toLowerCase()]} ` : ''}**${s.name}**`, s.buy && `Wir kaufen: **${s.buy}**`, s.sell && `Wir verkaufen: **${s.sell}**`, !s.buy && !s.sell && 'Preis auf Anfrage', profit[s.name.toLowerCase()] && `Gewinn ca. ${profit[s.name.toLowerCase()]} pro Stunde`]
     .filter(Boolean).join('\n')).join('\n\n') || 'Noch keine Preise eingetragen.';
   const title = `${CLAN.toUpperCase()} CLAN · SPAWNER AN- UND VERKAUF`;
   const card = embed(title, text).setFooter({ text: title }).setTimestamp();
@@ -80,7 +82,10 @@ export function boardMessage(emojis = {}) {
 export async function updateSpawnerBoard(guild, fresh = false) {
   const channel = guild.channels.cache.get(data.channels.spawner);
   if (!channel) return false;
-  const board = boardMessage(await headEmojis(guild, Object.keys(data.spawners)));
+  // Ohne Marktdaten bleibt die Tafel bei den Preisen.
+  const stats = await Promise.race([market().catch(() => null), new Promise(done => setTimeout(done, 3000, null).unref())]);
+  const profit = Object.fromEntries((stats ? spawnerInfo(stats.items) : []).filter(s => s.perHour !== null).map(s => [s.id, '$' + short(s.perHour)]));
+  const board = boardMessage(await headEmojis(guild, Object.keys(data.spawners)), profit);
   const old = data.spawnerBoard && await channel.messages.fetch(data.spawnerBoard).catch(() => null);
   if (old && !fresh) await old.edit(board);
   else {

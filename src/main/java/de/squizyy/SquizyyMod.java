@@ -45,6 +45,8 @@ public class SquizyyMod implements ClientModInitializer {
         Events.init();
         Features.init();
         AntiBreak.init();
+        Alarms.init();
+        Community.refresh();
         // Mitgeliefertes Texture Pack, unter Optionen -> Ressourcenpakete abschaltbar.
         ResourceManagerHelper.registerBuiltinResourcePack(Identifier.fromNamespaceAndPath("squizyymod", "black_pvp"),
             FabricLoader.getInstance().getModContainer("squizyymod").orElseThrow(), Component.literal("Black PvP"),
@@ -55,16 +57,19 @@ public class SquizyyMod implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (key.consumeClick()) openMenu = true;
-            if (++ticks % 1200 == 0) Data.refresh();
+            if (++ticks % 1200 == 0) { Data.refresh(); Community.refresh(); }
             Events.tick();
             if (mc.player == null) { bountyWarned = false; return; }
             if (openMenu) { openMenu = false; mc.setScreen(new MenuScreen()); }
             Net.tick();
             if (ticks % 20 == 0) { track(mc); bounty(mc); }
+            if (ticks % 200 == 0) Alarms.check();
         });
 
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
-            if (Options.on("tooltip")) Value.tooltip(stack, lines);
+            if (!Options.on("tooltip")) return;
+            Spawners.tooltip(stack, lines);
+            Value.tooltip(stack, lines);
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("squizyymod", "hud"), (g, delta) -> { hud(g); Events.hud(g); });

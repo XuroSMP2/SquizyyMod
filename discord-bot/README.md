@@ -43,3 +43,10 @@ Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auk
 `/setup` überarbeitet den Server: vorhandene Kanäle bekommen das aktuelle Design, fehlende werden ergänzt. Gelöscht wird nichts.
 
 `/setup`, `/vouch`, `/bewertungen`, `/rang geben`, `/rang entfernen`, `/spawner setzen`, `/spawner entfernen`, `/spawner vorschlag`, `/preis setzen`, `/preis entfernen`, `/preise`, `/giveaway`, `/ankuendigung`, `/changelog`, `/tiktok`
+
+## Market+, Spawner-Gewinn, Portfolio und Preisalarm
+
+- Discord: `/market info|trends|spawner|alarm|alarme|alarm-weg|besitz|portfolio`
+- Website: Seiten „Market+“, „Portfolio“ und „Preisalarm“ (Portfolio und Alarme nach Anmeldung mit der Mod; mit `/verify` gilt derselbe Stand in Discord)
+- Mod: `/alarm <item> <preis>`, `/alarm liste`, `/alarm weg <item>`, `/spawnerinfo <name> <anzahl>` und Preise im Spawner-Tooltip
+- Der Spawner-Gewinn ist eine Schätzung: Drops zum Marktpreis mal 500 Mobs pro Stunde. Anderer Wert über die Variable `SPAWNER_RATE`.

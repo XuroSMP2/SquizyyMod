@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { priceList } from './bot.js';
 import { spawnerList } from './spawner.js';
+import * as plus from './plus.js';
 import { market } from './market.js';
 import * as twitch from './twitch.js';
 import { head } from './heads.js';
@@ -25,6 +26,26 @@ export const publicData = () => ({
   // Die Mod zeigt Spawner zusammen mit den Marktpreisen.
   prices: [...spawnerList().map(s => ({ item: `${s.name}-Spawner`, price: spawnerPrice(s) })), ...priceList()]
 });
+
+// Alarme und Portfolio des angemeldeten Spielers.
+async function mine(req, res) {
+  const name = readCookie(req.headers.cookie);
+  if (!name) return json(req, res, 401, { error: 'Bitte anmelden.' });
+  const owner = plus.ownerOfName(name), stats = await market();
+  const view = () => ({ alarms: plus.alarmList(owner, stats), portfolio: plus.portfolio(owner, stats) });
+  if (req.method === 'GET') return json(req, res, 200, view());
+  // Nur JSON, damit fremde Seiten nichts ändern können.
+  if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return json(req, res, 405, { error: 'POST' });
+  let body = '';
+  for await (const chunk of req) if ((body += chunk).length > 500) return json(req, res, 413, { error: 'Zu groß.' });
+  let input; try { input = JSON.parse(body); } catch { return json(req, res, 400, { error: 'Ungültig.' }); }
+  const item = String(input?.item ?? '').slice(0, 60);
+  const result = input?.action === 'alarm' ? plus.addAlarm(owner, item, String(input.price ?? ''), stats)
+    : input?.action === 'alarm-remove' ? (plus.removeAlarm(owner, item, stats), {})
+    : input?.action === 'holding' ? plus.setHolding(owner, item, input.amount, stats)
+    : { error: 'Ungültig.' };
+  return result.error ? json(req, res, 400, { error: result.error }) : json(req, res, 200, view());
+}
 
 const SKULLS = { skeleton_skull: 'skelett', wither_skeleton_skull: 'wither-skelett', zombie_head: 'zombie', creeper_head: 'creeper' };
 
@@ -72,6 +93,7 @@ export const startApi = port => createServer(async (req, res) => {
   try {
     const path = req.url.split('?')[0];
     if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
+    if (path === '/api/mine') return await mine(req, res);
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
     if (path.startsWith('/head/') || path.startsWith('/item/')) {
       const id = decodeURIComponent(path.slice(6)).replace(/\.png$/, '');
@@ -83,10 +105,14 @@ export const startApi = port => createServer(async (req, res) => {
       return res.end(image);
     }
     if (path === '/api/legal') return json(req, res, 200, { name: process.env.IMPRINT_NAME ?? '', address: process.env.IMPRINT_ADDRESS ?? '', email: process.env.IMPRINT_EMAIL ?? '' });
-    if (path === '/api/public') return json(req, res, 200, publicData());
+    if (path === '/api/public') {
+      // Für die Mod: Spawner mit geschätztem Gewinn, auch wenn die Marktdaten gerade fehlen.
+      const stats = await market().catch(() => null);
+      return json(req, res, 200, { ...publicData(), spawners: plus.spawnerInfo(stats?.items ?? []) });
+    }
     if (path === '/api/market') {
         const stats = await market();
-        return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: spawnerList(), invite: link(invite()) });
+        return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: plus.spawnerInfo(stats.items), rate: plus.rate(), trends: plus.trends(stats), invite: link(invite()) });
       }
     if (!Object.hasOwn(FILES, path)) return json(req, res, 404, { error: 'Nicht gefunden' });
     const [file, type] = FILES[path];

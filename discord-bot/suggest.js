@@ -10,7 +10,9 @@ const DROPS = {
   ertrunkener: { rotten_flesh: 1, copper_ingot: 0.11 },
   creeper: { gunpowder: 1 }, spinne: { string: 1, spider_eye: 0.33 }, blaze: { blaze_rod: 0.5 }, 'böe': { breeze_rod: 1.5 },
   schleim: { slime_ball: 1 }, shulker: { shulker_shell: 0.5 }, eisengolem: { iron_ingot: 4 }, kuh: { leather: 1, beef: 2 },
-  schwein: { porkchop: 2 }, schaf: { white_wool: 1, mutton: 1.5 }
+  schwein: { porkchop: 2 }, schaf: { white_wool: 1, mutton: 1.5 },
+  diener: { totem_of_undying: 1 }, 'plünderer': { arrow: 1 },
+  hexe: { glowstone_dust: 0.19, redstone: 0.19, sugar: 0.19, gunpowder: 0.19, spider_eye: 0.19, glass_bottle: 0.19, stick: 0.38 }
 };
 
 export function dropValue(id, items) {

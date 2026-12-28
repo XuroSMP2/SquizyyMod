@@ -6,12 +6,12 @@ lang ??= navigator.language.startsWith('de') ? 'de' : 'en';
 const t = (de, en) => lang === 'de' ? de : en;
 const locale = () => t('de-DE', 'en-GB');
 const TABS = { start: ['Start', 'Home'], spawner: ['Spawner', 'Spawners'], auktionen: ['Auktionen', 'Auctions'], auftraege: ['Aufträge', 'Orders'],
-  flips: ['Flips', 'Flips'], items: ['Itempreise', 'Item prices'], clans: ['Clans', 'Clans'], top: ['Rangliste', 'Leaderboard'], meins: ['Meins', 'Mine'] };
+  flips: ['Flips', 'Flips'], items: ['Itempreise', 'Item prices'], plus: ['Market+', 'Market+'], portfolio: ['Portfolio', 'Portfolio'], alarme: ['Preisalarm', 'Price alerts'], clans: ['Clans', 'Clans'], top: ['Rangliste', 'Leaderboard'], meins: ['Meins', 'Mine'] };
 // Spawner heißen in den Daten deutsch.
 const MOBS = { Eisengolem: 'Iron Golem', Diener: 'Vindicator', Hexe: 'Witch', 'Böe': 'Breeze', 'Plünderer': 'Pillager', 'Wither-Skelett': 'Wither Skeleton',
   Ertrunkener: 'Drowned', Schleim: 'Slime', Kuh: 'Cow', Skelettpferd: 'Skeleton Horse', Skelett: 'Skeleton', Spinne: 'Spider', Schwein: 'Pig', Schaf: 'Sheep' };
 const mob = name => t(name, MOBS[name] ?? name);
-let data = null, me = null;
+let data = null, me = null, mine = null;
 
 const num = v => Number(v).toLocaleString(locale(), { maximumFractionDigits: 2 });
 const money = v => '$' + num(v);
@@ -85,7 +85,137 @@ function feed(heading, link, rows) {
 const entry = (item, name, amount, price, who, sub) => el('li', '', icon(item), el('b', '', name), el('span', 'amount', 'x' + num(amount)),
   el('span', 'up', money(price)), el('span', 'who', who, el('small', '', sub)));
 
+const dash = v => v === null || v === undefined ? '–' : money(v);
+const hours = h => h === null ? '–' : h < 48 ? `${num(Math.round(h))} ${t('Std', 'h')}` : `${num(Math.round(h / 24))} ${t('Tage', 'days')}`;
+const spawnerOf = key => data.spawners.find(s => 'spawner:' + s.id === key);
+const keyName = key => key.startsWith('spawner:') ? `${mob(spawnerOf(key)?.name ?? key.slice(8))} Spawner` : title(key);
+const keyIcon = key => key.startsWith('spawner:') ? mobHead(spawnerOf(key)?.name ?? key.slice(8)) : icon(key);
+const worth = key => key.startsWith('spawner:') ? spawnerOf(key)?.sellValue ?? spawnerOf(key)?.buyValue ?? null : data.items.find(i => i.item === key)?.price ?? null;
+// Name oder Schlüssel aus der Eingabe -> Schlüssel.
+function keyOf(input) {
+  const text = input.trim().toLowerCase();
+  return allKeys().find(k => k === text || keyName(k).toLowerCase() === text) ?? input;
+}
+const allKeys = () => [...data.spawners.map(s => 'spawner:' + s.id), ...data.items.map(i => i.item)];
+const itemLink = (key, name = keyName(key)) => {
+  const b = el('button', 'named link', keyIcon(key), name);
+  b.type = 'button';
+  b.onclick = () => itemInfo(key);
+  return b;
+};
+function field(label, name, attributes) {
+  return el('label', '', el('span', '', label), Object.assign(el('input', ''), { name, required: true, ...attributes }));
+}
+const itemField = value => field('Item', 'item', { value: value ? keyName(value) : '', autocomplete: 'off', placeholder: t('z. B. Elytra', 'e.g. Elytra'), ...{} });
+
+// Schreibt Alarm oder Portfolio und zeigt danach den neuen Stand.
+async function change(body, message) {
+  if (!me) { $('item').close(); return $('login').showModal(); }
+  const r = await post('/api/mine', body);
+  const answer = await r.json().catch(() => ({}));
+  if (r.status === 401) { signedIn(null); return; }
+  if (!r.ok) { if (message) message.textContent = t(answer.error ?? 'Das hat nicht geklappt.', 'That did not work. Check item and number.'); return; }
+  mine = answer;
+  if (message) message.textContent = t('Gespeichert.', 'Saved.');
+  render();
+}
+function form(button, fields, send) {
+  const message = el('p', 'message');
+  message.setAttribute('role', 'status');
+  const f = el('form', 'inline', ...fields, el('button', 'button', button), message);
+  for (const input of f.querySelectorAll('input[name=item]')) input.setAttribute('list', 'allItems');
+  f.onsubmit = e => {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(f));
+    send({ ...values, item: keyOf(values.item) }, message);
+  };
+  return f;
+}
+const alarmForm = key => form(t('Alarm setzen', 'Set alert'), [...(key ? [hidden(key)] : [itemField()]),
+  field(t('Zielpreis', 'Target price'), 'price', { placeholder: '250k', maxLength: 20 })], (v, m) => change({ action: 'alarm', ...v }, m));
+const holdingForm = key => form(t('Ins Portfolio', 'Add to portfolio'), [...(key ? [hidden(key)] : [itemField()]),
+  field(t('Anzahl (0 entfernt)', 'Amount (0 removes)'), 'amount', { type: 'number', min: 0, max: 1e9, step: 1 })], (v, m) => change({ action: 'holding', ...v }, m));
+const hidden = key => Object.assign(el('input', ''), { type: 'hidden', name: 'item', value: key });
+const fact = (label, value, className = '') => el('li', '', el('span', '', label), el('b', className, value));
+
+// Item-Info: Preise, Angebote und bei Spawnern, was wir für wie viele Stück zahlen.
+function itemInfo(key) {
+  const spawner = spawnerOf(key), item = data.items.find(i => i.item === key);
+  if (!spawner && !item) return;
+  const facts = el('ul', 'facts');
+  const count = Object.assign(el('input', ''), { type: 'number', min: 1, max: 1e6, value: 1 });
+  const fill = () => {
+    const n = Math.max(1, Math.floor(Number(count.value) || 1)), times = v => v === null ? '–' : money(v * n);
+    facts.replaceChildren(...(spawner ? [
+      fact(t('Wir zahlen dir', 'We pay you'), times(spawner.buyValue), 'up'), fact(t('Du zahlst uns', 'You pay us'), times(spawner.sellValue), 'gold'),
+      fact(t('Gewinn pro Stunde', 'Profit per hour'), times(spawner.perHour)), fact(t('Gewinn pro Tag', 'Profit per day'), times(spawner.perDay)),
+      fact(t('Bezahlt sich nach', 'Pays off after'), hours(spawner.paybackHours))
+    ] : [fact(t('Marktwert', 'Market value'), times(item.price), 'gold'), fact(t('Grundwert', 'Base value'), times(item.base))]));
+  };
+  count.oninput = fill;
+  fill();
+  const rows = (heading, list, line) => list.length ? [el('h3', '', heading), el('ul', 'facts', ...list.map(x => fact(...line(x))))] : [];
+  const close = el('button', 'button ghost', t('Schließen', 'Close'));
+  close.type = 'button';
+  close.onclick = () => $('item').close();
+  $('item').replaceChildren(el('h2', 'named', keyIcon(key), keyName(key)), el('label', '', el('span', '', t('Anzahl', 'Amount')), count), facts,
+    ...(spawner ? [el('p', 'note', t(`Gewinn geschätzt mit ${data.rate} Mobs pro Stunde, ohne Looting, Drops zum Marktpreis.`, `Profit estimated at ${data.rate} mobs per hour, no looting, drops at market price.`))] : [
+      ...rows(t('Günstigste Angebote, pro Stück', 'Cheapest offers, each'), data.auctions.filter(a => a.item === key && a.buyNow).sort((a, b) => a.buyNow / a.amount - b.buyNow / b.amount).slice(0, 5),
+        a => [`${num(a.amount)}x ${a.seller}`, money(a.buyNow / a.amount)]),
+      ...rows(t('Höchste Kaufaufträge', 'Highest buy orders'), data.orders.filter(o => o.item === key).sort((a, b) => b.price - a.price).slice(0, 5),
+        o => [`${num(o.open)}x ${o.owner}`, money(o.price)])]),
+    ...(me ? [alarmForm(key), holdingForm(key)] : [el('p', 'note', t('Melde dich an, um Preisalarm und Portfolio zu nutzen.', 'Sign in to use price alerts and your portfolio.'))]), close);
+  if (!$('item').open) $('item').showModal();
+}
+const needLogin = () => el('p', 'empty', t('Melde dich mit deinem Code aus der Mod an. Verifizierst du dich im Discord mit /verify, siehst du dort denselben Stand.',
+  'Sign in with your code from the mod. If you use /verify on Discord you see the same data there.'));
+const profitTable = () => table(data.spawners.filter(s => matches(s.name, mob(s.name))).sort((a, b) => (b.perHour ?? -1) - (a.perHour ?? -1)), [
+  ['Spawner', s => itemLink('spawner:' + s.id)], [t('Gewinn pro Stunde', 'Profit per hour'), s => dash(s.perHour), 'num up'],
+  [t('Pro Tag', 'Per day'), s => dash(s.perDay), 'num'], [t('Bezahlt sich nach', 'Pays off after'), s => hours(s.paybackHours), 'num']]);
+const move = list => table(list.filter(m => matches(title(m.item))), [['Item', m => itemLink(m.item)], [t('Preis', 'Price'), m => money(m.price), 'num gold'],
+  [t('Änderung', 'Change'), m => el('span', m.percent > 0 ? 'up' : 'down', `${m.percent > 0 ? '+' : ''}${num(m.percent)} %`), 'num']]);
+
 const views = {
+  plus() {
+    const search = form(t('Item-Info öffnen', 'Open item info'), [itemField()], (v, m) => {
+      if (!allKeys().includes(v.item)) m.textContent = t('Dieses Item kenne ich nicht.', 'I do not know this item.');
+      else itemInfo(v.item);
+    });
+    return el('div', '', el('section', 'panel', search),
+      el('h2', '', t('Spawner-Gewinn', 'Spawner profit')), profitTable(),
+      el('p', 'note', t(`Geschätzt mit ${data.rate} Mobs pro Stunde und Spawner, ohne Looting.`, `Estimated at ${data.rate} mobs per hour and spawner, no looting.`)),
+      el('h2', 'gap', t('Schnäppchen: Auktionen unter Marktwert', 'Deals: auctions below market value')),
+      table(data.trends.deals.filter(d => matches(title(d.item), d.seller)), [['Item', d => itemLink(d.item)], [t('Menge', 'Amount'), d => num(d.amount), 'num'],
+        [t('Sofortkauf', 'Buy now'), d => money(d.buyNow), 'num gold'], [t('Ersparnis', 'You save'), d => `${d.percent} %`, 'num up'], [t('Verkäufer', 'Seller'), d => d.seller]]),
+      el('h2', 'gap', t('Gestiegen (gegenüber Grundpreis)', 'Up (compared to base price)')), move(data.trends.up),
+      el('h2', 'gap', t('Gefallen', 'Down')), move(data.trends.down));
+  },
+  portfolio() {
+    if (!me) return needLogin();
+    if (!mine) return el('p', 'empty', t('Lade...', 'Loading...'));
+    const p = mine.portfolio;
+    return el('div', '', el('div', 'stats', el('div', 'stat', el('span', '', t('Gesamtwert', 'Total value')), el('b', '', money(p.total))),
+      el('div', 'stat', el('span', '', t('Spawner-Gewinn pro Stunde', 'Spawner profit per hour')), el('b', '', money(p.perHour)))),
+      el('section', 'panel', holdingForm()),
+      p.rows.length ? table(p.rows, [['Item', r => itemLink(r.item)], [t('Anzahl', 'Amount'), r => num(r.amount), 'num'],
+        [t('Pro Stück', 'Each'), r => dash(r.price), 'num'], [t('Wert', 'Value'), r => dash(r.total), 'num gold']])
+        : el('p', 'empty', t('Noch leer. Trag oben ein, was du besitzt.', 'Still empty. Add what you own above.')));
+  },
+  alarme() {
+    if (!me) return needLogin();
+    if (!mine) return el('p', 'empty', t('Lade...', 'Loading...'));
+    const remove = a => {
+      const b = el('button', 'button ghost', t('Löschen', 'Delete'));
+      b.type = 'button';
+      b.onclick = () => change({ action: 'alarm-remove', item: a.item });
+      return b;
+    };
+    return el('div', '', el('section', 'panel', alarmForm(), el('p', 'note', t('Ausgelöste Alarme stehen hier. Mit /verify im Discord bekommst du zusätzlich eine DM.',
+      'Triggered alerts show up here. With /verify on Discord you also get a direct message.'))),
+      mine.alarms.length ? table(mine.alarms, [['Item', a => itemLink(a.item)], [t('Ziel', 'Target'), a => `${a.below ? '≤' : '≥'} ${money(a.target)}`, 'num gold'],
+        [t('Jetzt', 'Now'), a => dash(worth(a.item)), 'num'], ['Status', a => a.fired ? el('span', 'up', t('Erreicht', 'Reached')) : t('Wartet', 'Waiting')], ['', remove]])
+        : el('p', 'empty', t('Noch keine Alarme.', 'No alerts yet.')));
+  },
   start() {
     const chips = popular().filter(i => matches(title(i))).map(item => {
       const b = el('button', 'chip', icon(item), title(item));
@@ -122,7 +252,13 @@ const views = {
     const list = data.spawners.filter(s => matches(s.name, mob(s.name)));
     if (!list.length) return empty();
     const price = (label, value, className) => el('div', 'price ' + className, el('span', '', label), el('b', '', value || '–'));
-    return el('div', 'board', ...list.map(s => el('article', '', mobHead(s.name), el('h2', '', mob(s.name)), price(t('Wir kaufen', 'We buy'), s.buy, 'buy'), price(t('Wir verkaufen', 'We sell'), s.sell, 'sell'))));
+    return el('div', 'board', ...list.map(s => {
+      const info = el('button', 'button ghost', t('Item-Info', 'Item info'));
+      info.type = 'button';
+      info.onclick = () => itemInfo('spawner:' + s.id);
+      return el('article', '', mobHead(s.name), el('h2', '', mob(s.name)), price(t('Wir kaufen', 'We buy'), s.buy, 'buy'), price(t('Wir verkaufen', 'We sell'), s.sell, 'sell'),
+        price(t('Gewinn/Std, ca.', 'Profit/h, approx.'), s.perHour === null ? '' : money(s.perHour), ''), info);
+    }));
   },
   auktionen: () => table(data.auctions.filter(a => matches(title(a.item), a.title ?? '', a.seller)), [
     ['Item', a => named(a.item, a.title ? `${a.title} (${title(a.item)})` : title(a.item))], [t('Menge', 'Amount'), a => num(a.amount), 'num'],
@@ -136,7 +272,7 @@ const views = {
     ['Item', f => named(f.item)], [t('Menge', 'Amount'), f => num(f.amount), 'num'], [t('Kaufen für', 'Buy for'), f => money(f.buy), 'num'],
     [t('Gewinn', 'Profit'), f => '+' + money(f.profit), 'num up'], [t('Verkäufer', 'Seller'), f => f.seller]]),
   items: () => table(data.items.filter(i => matches(title(i.item), i.item)), [
-    ['Item', i => named(i.item)], [t('Marktpreis', 'Market price'), i => money(i.price), 'num gold'], [t('Grundpreis', 'Base price'), i => money(i.base), 'num'],
+    ['Item', i => itemLink(i.item)], [t('Marktpreis', 'Market price'), i => money(i.price), 'num gold'], [t('Grundpreis', 'Base price'), i => money(i.base), 'num'],
     [t('Änderung', 'Change'), i => {
       if (!(i.base > 0)) return '–';
       const p = (i.price / i.base - 1) * 100;
@@ -179,8 +315,8 @@ const legal = {
       'Your browser remembers your language and that you confirmed the cookie notice. No tracking, no analytics, no ads. The font is served from our own server.'),
     [t('Anmeldung mit der Mod', 'Sign-in with the mod')], t('Name und Code werden zur Prüfung an den Mod-Server (Netlify) geschickt. Diese Seite speichert den Code nicht. Gegen Code-Raten merkt sich der Server deine IP-Adresse kurz im Arbeitsspeicher.',
       'Name and code are sent to the mod server (Netlify) for checking. This site does not store the code. To stop code guessing, the server briefly keeps your IP address in memory.'),
-    [t('Discord-Bot', 'Discord bot')], t('Der Bot speichert, was er für seine Aufgaben braucht: Discord-ID, verknüpfter Minecraft-Name, Ränge, Bewertungen mit Text, Giveaway-Teilnahmen und die Einstellungen eigener Talks. Er setzt deinen Ingame-Namen als Nickname. Das Team sieht Ticket-Verläufe samt Formularangaben, gelöschte Nachrichten, Beitritte und Rollenänderungen in eigenen Kanälen. Für Discord gilt zusätzlich die Datenschutzerklärung von Discord.',
-      'The bot stores what it needs for its tasks: Discord ID, linked Minecraft name, ranks, ratings with text, giveaway entries and the settings of your own voice channels. It sets your in-game name as your nickname. The team sees ticket histories including form answers, deleted messages, joins and role changes in private channels. Discord’s own privacy policy applies as well.'),
+    [t('Discord-Bot', 'Discord bot')], t('Der Bot speichert, was er für seine Aufgaben braucht: Discord-ID, verknüpfter Minecraft-Name, Ränge, Bewertungen mit Text, Giveaway-Teilnahmen, die Einstellungen eigener Talks sowie deine Preisalarme und dein Portfolio (auch aus der Website). Er setzt deinen Ingame-Namen als Nickname. Das Team sieht Ticket-Verläufe samt Formularangaben, gelöschte Nachrichten, Beitritte und Rollenänderungen in eigenen Kanälen. Für Discord gilt zusätzlich die Datenschutzerklärung von Discord.',
+      'The bot stores what it needs for its tasks: Discord ID, linked Minecraft name, ranks, ratings with text, giveaway entries, the settings of your own voice channels and your price alerts and portfolio (also from the website). It sets your in-game name as your nickname. The team sees ticket histories including form answers, deleted messages, joins and role changes in private channels. Discord’s own privacy policy applies as well.'),
     [t('Zweck und Rechtsgrundlage', 'Purpose and legal basis')], t('Wir verarbeiten die Daten, um die Seite und den Clan-Server zu betreiben und Missbrauch zu verhindern (Art. 6 Abs. 1 lit. b und f DSGVO).',
       'We process the data to run the site and the clan server and to prevent abuse (Art. 6 (1) (b) and (f) GDPR).'),
     [t('Hosting und Datenquellen', 'Hosting and data sources')], t('Seite und Bot laufen bei Railway, die Mod-Anmeldung bei Netlify. Beide sind US-Anbieter und verarbeiten Verbindungsdaten wie die IP-Adresse, auch außerhalb der EU. Die Marktdaten mit Spielernamen stammen aus GamerYTOG/nexosmp-stats auf GitHub.',
@@ -197,14 +333,18 @@ const legal = {
 const current = () => [TABS, legal].some(set => Object.hasOwn(set, location.hash.slice(1))) ? location.hash.slice(1) : 'start';
 function render() {
   const tab = current();
+  // Ein angefangenes Formular nicht unter den Fingern wegzeichnen.
+  const typing = document.activeElement?.closest?.('#view form') && document.activeElement.tagName === 'INPUT';
   $('tabs').replaceChildren(...Object.entries(TABS).map(([key, label]) => {
-    const a = el('a', '', t(...label));
+    const reached = key === 'alarme' ? mine?.alarms.filter(x => x.fired).length : 0;
+    const a = el('a', '', t(...label) + (reached ? ` (${reached})` : ''));
     a.href = '#' + key;
     if (key === tab) a.setAttribute('aria-current', 'page');
     return a;
   }));
   $('status').hidden = Object.hasOwn(legal, tab);
   $('status').textContent = statusText();
+  if (typing) return;
   if (legal[tab]) $('view').replaceChildren(legal[tab]());
   else if (data) $('view').replaceChildren(views[tab]());
   else $('view').replaceChildren();
@@ -235,11 +375,20 @@ function translate() {
   $('lang').lang = t('en', 'de');
 }
 
+async function loadMine() {
+  if (!me) return;
+  try {
+    const r = await fetch('/api/mine');
+    if (r.ok) { mine = await r.json(); render(); }
+  } catch {}
+}
 async function load() {
   try {
     const r = await fetch('/api/market');
     if (!r.ok) throw new Error();
     data = await r.json();
+    $('allItems').replaceChildren(...allKeys().map(k => Object.assign(document.createElement('option'), { value: keyName(k) })));
+    loadMine();
     offline = false;
     $('discord').hidden = !data.invite;
     if (data.invite) $('discord').href = $('footDiscord').href = data.invite;
@@ -248,6 +397,8 @@ async function load() {
 }
 function signedIn(name) {
   me = name;
+  mine = null;
+  loadMine();
   $('account').textContent = me ? `✓ ${me}` : t('Anmelden', 'Sign in');
   $('account').title = me ? t('Abmelden', 'Sign out') : '';
   render();
