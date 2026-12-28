@@ -2,6 +2,7 @@
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import * as plus from './plus.js';
 import { market } from './market.js';
+import { data } from './store.js';
 import { short } from './order.js';
 import { embed } from './setup.js';
 
@@ -20,6 +21,27 @@ export const marketCommand = new SlashCommandBuilder().setName('market').setDesc
   .addSubcommand(s => s.setName('besitz').setDescription('Ins Portfolio eintragen (0 entfernt)').addStringOption(o => item(o))
     .addIntegerOption(o => o.setName('anzahl').setDescription('Wie viele hast du?').setMinValue(0).setMaxValue(1_000_000_000).setRequired(true)))
   .addSubcommand(s => s.setName('portfolio').setDescription('Was ist dein Besitz gerade wert?'));
+
+export const plusCommand = new SlashCommandBuilder().setName('plus').setDescription('Market+-Abos verwalten')
+  .addSubcommand(s => s.setName('geben').setDescription('Market+ freischalten oder verlängern')
+    .addUserOption(o => o.setName('spieler').setDescription('Wer hat bezahlt?').setRequired(true))
+    .addIntegerOption(o => o.setName('monate').setDescription('Standard: 1').setMinValue(1).setMaxValue(24)))
+  .addSubcommand(s => s.setName('weg').setDescription('Market+ beenden').addUserOption(o => o.setName('spieler').setDescription('Wer?').setRequired(true)))
+  .addSubcommand(s => s.setName('liste').setDescription('Alle laufenden Abos'));
+
+const date = time => `<t:${Math.floor(time / 1000)}:D>`;
+const offer = () => `Market+ kostet **${plus.plusPrice()}** (Spielgeld) pro Monat.\n${plus.payTo() ? `Zahle an **${plus.payTo().replaceAll('_', '\\_')}** und mach` : 'Mach'} ein Ticket auf, dann schaltet das Team dich frei.`
+  + `\nDu bekommst Trends, Schnäppchen und mehr Preisalarme. Mit /verify gilt es auch auf der Website.`;
+
+export async function onPlus(i) {
+  const sub = i.options.getSubcommand();
+  const say = content => i.editReply({ content, allowedMentions: { parse: [] } });
+  if (sub === 'liste') return say(plus.plusList().map(p => `**${p.name.replaceAll('_', '\\_')}** bis ${date(p.until)}`).join('\n').slice(0, 1900) || 'Keine laufenden Abos.');
+  const user = i.options.getUser('spieler'), owner = plus.ownerOfDiscord(user.id);
+  if (sub === 'weg') return say(plus.removePlus(owner) ? `Market+ für ${user} beendet.` : `${user} hat kein Abo.`);
+  const until = plus.grantPlus(owner, i.options.getInteger('monate') ?? 1, data.links[user.id] ?? user.username);
+  return say(`✅ Market+ für ${user} bis ${date(until)}.`);
+}
 
 const money = v => v === null || v === undefined ? '–' : '$' + short(v);
 const hours = h => h === null ? '–' : h < 48 ? `${Math.round(h)} Std` : `${Math.round(h / 24)} Tage`;
@@ -64,6 +86,7 @@ export async function onMarket(i) {
     return key ? reply(info(key, i.options.getInteger('anzahl') ?? 1, stats)) : say('Dieses Item kenne ich nicht.');
   }
   if (sub === 'trends') {
+    if (!plus.isPlus(owner)) return reply(embed('✨ Market+', offer()));
     const t = plus.trends(stats, 8), name = x => plus.label(x.item);
     return reply(embed('📈 Market+ Trends', 'Verglichen mit dem Grundpreis.').addFields(
       { name: 'Gewinner', value: lines(t.up.map(m => `${name(m)}: ${money(m.price)} (+${m.percent} %)`), 'Keine') },

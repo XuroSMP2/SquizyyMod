@@ -6,7 +6,34 @@ import { spawnerList } from './spawner.js';
 
 // Geschätzte Mobs pro Stunde und Spawner. Über die Variable SPAWNER_RATE anpassbar.
 export const rate = () => Number(process.env.SPAWNER_RATE) > 0 ? Number(process.env.SPAWNER_RATE) : 500;
-const MAX_ALARMS = 20, MAX_HOLDINGS = 50;
+const MAX_ALARMS = 20, FREE_ALARMS = 5, MAX_HOLDINGS = 50;
+const MONTH = 30 * 86_400_000;
+
+// Market+ ist ein Abo für Spielgeld. Das Team schaltet es nach der Zahlung frei.
+export const plusPrice = () => process.env.PLUS_PRICE || '1m';
+export const payTo = () => String(process.env.PLUS_PAY_TO ?? '').trim();
+// Admins: Minecraft-Namen in der Variable ADMIN_NAMES, mit Komma getrennt.
+export const isAdmin = owner => String(process.env.ADMIN_NAMES ?? '').toLowerCase().split(/[\s,]+/).filter(Boolean).includes(owner);
+export const plusUntil = (owner, now = Date.now()) => data.plus[owner]?.until > now ? data.plus[owner].until : null;
+export const isPlus = (owner, now = Date.now()) => isAdmin(owner) || plusUntil(owner, now) !== null;
+
+/** Verlängert ab dem Ende des laufenden Abos, sonst ab jetzt. */
+export function grantPlus(owner, months, name, now = Date.now()) {
+  const until = (plusUntil(owner, now) ?? now) + Math.min(24, Math.max(1, Math.floor(months) || 1)) * MONTH;
+  data.plus[owner] = { until, name };
+  save();
+  return until;
+}
+
+export function removePlus(owner) {
+  const had = Boolean(data.plus[owner]);
+  delete data.plus[owner];
+  save();
+  return had;
+}
+
+export const plusList = (now = Date.now()) => Object.entries(data.plus).filter(([, p]) => p.until > now)
+  .map(([owner, p]) => ({ owner, name: p.name, until: p.until })).sort((a, b) => a.until - b.until);
 
 const spawnerId = s => s.name.toLowerCase();
 
@@ -56,6 +83,10 @@ export function claim(discordId) {
   if (!mc) return;
   if (data.alarms[old]) { data.alarms[mc] = [...(data.alarms[mc] ?? []), ...data.alarms[old]].slice(0, MAX_ALARMS); delete data.alarms[old]; }
   if (data.portfolios[old]) { data.portfolios[mc] = { ...data.portfolios[old], ...data.portfolios[mc] }; delete data.portfolios[old]; }
+  if (data.plus[old]) {
+    data.plus[mc] = { until: Math.max(data.plus[old].until, data.plus[mc]?.until ?? 0), name: data.links[discordId] };
+    delete data.plus[old];
+  }
   save();
 }
 
@@ -66,7 +97,8 @@ export function addAlarm(owner, item, price, stats) {
   const now = value(key, stats);
   if (now === null) return { error: 'Dafür gibt es gerade keinen Preis.' };
   const list = (data.alarms[owner] ?? []).filter(a => a.item !== key);
-  if (list.length >= MAX_ALARMS) return { error: `Höchstens ${MAX_ALARMS} Alarme.` };
+  const max = isPlus(owner) ? MAX_ALARMS : FREE_ALARMS;
+  if (list.length >= max) return { error: max === MAX_ALARMS ? `Höchstens ${max} Alarme.` : `Ohne Market+ höchstens ${max} Alarme, mit Market+ ${MAX_ALARMS}.` };
   const alarm = { item: key, target, below: target <= now, fired: null };
   data.alarms[owner] = [...list, alarm];
   save();

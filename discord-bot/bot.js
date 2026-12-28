@@ -13,7 +13,7 @@ import { ingame, joinForm, setIngameNick } from './nick.js';
 import { farmCard, farmForm, updateFarmBoard } from './farm.js';
 import { market } from './market.js';
 import { panel, panelChoices, panelCommand, repostPanels } from './panels.js';
-import { itemSuggestions, marketCommand, onMarket } from './market-command.js';
+import { itemSuggestions, marketCommand, onMarket, onPlus, plusCommand } from './market-command.js';
 import { claim } from './plus.js';
 
 const admin = c => c.setDefaultMemberPermissions(P.ManageGuild);
@@ -45,6 +45,7 @@ export const commands = [
     .addStringOption(o => o.setName('name').setDescription('Dein Minecraft-Name').setMaxLength(16).setRequired(true))
     .addStringOption(o => o.setName('code').setDescription('Code aus dem Mod-Menü, Seite „Profil“').setMaxLength(8).setRequired(true)),
   marketCommand,
+  admin(plusCommand),
   new SlashCommandBuilder().setName('preise').setDescription('Zeigt die Marktpreise'),
   new SlashCommandBuilder().setName('vouch').setDescription('Bewerte einen Händler nach einem Handel')
     .addUserOption(o => o.setName('haendler').setDescription('Mit wem hast du gehandelt?').setRequired(true))
@@ -259,6 +260,7 @@ async function onCommand(i) {
     if (!i.memberPermissions.has(P.Administrator)) return i.editReply('/setup darf nur ein Administrator ausführen.');
     return runSetup(i);
   }
+  if (name === 'plus') return onPlus(i);
   if (name === 'panel') {
     const result = await panel(i);
     return i.editReply(typeof result === 'string' ? { content: result, allowedMentions: { parse: [] } } : result);

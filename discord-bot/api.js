@@ -27,22 +27,46 @@ export const publicData = () => ({
   prices: [...spawnerList().map(s => ({ item: `${s.name}-Spawner`, price: spawnerPrice(s) })), ...priceList()]
 });
 
+// Nur JSON annehmen, damit fremde Seiten nichts ändern können. Gibt die Eingabe zurück oder antwortet selbst.
+async function input(req, res) {
+  if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return void json(req, res, 405, { error: 'POST' });
+  let body = '';
+  for await (const chunk of req) if ((body += chunk).length > 500) return void json(req, res, 413, { error: 'Zu groß.' });
+  try { return JSON.parse(body) ?? {}; } catch { return void json(req, res, 400, { error: 'Ungültig.' }); }
+}
+
+// Admin-Panel: Market+ freischalten und beenden.
+async function adminPanel(req, res) {
+  const name = readCookie(req.headers.cookie);
+  if (!name || !plus.isAdmin(plus.ownerOfName(name))) return json(req, res, 403, { error: 'Nur für Admins.' });
+  if (req.method !== 'GET') {
+    const change = await input(req, res);
+    if (!change) return;
+    const player = String(change.name ?? '').trim();
+    if (!/^\.?\w{3,16}$/.test(player)) return json(req, res, 400, { error: 'Das ist kein Minecraft-Name.' });
+    if (change.action === 'grant') plus.grantPlus(plus.ownerOfName(player), Number(change.months), player);
+    else if (change.action === 'revoke') plus.removePlus(String(change.owner ?? plus.ownerOfName(player)));
+    else return json(req, res, 400, { error: 'Ungültig.' });
+    console.log(`Market+: ${name} ${change.action} ${player}`);
+  }
+  return json(req, res, 200, { list: plus.plusList() });
+}
+
 // Alarme und Portfolio des angemeldeten Spielers.
 async function mine(req, res) {
   const name = readCookie(req.headers.cookie);
   if (!name) return json(req, res, 401, { error: 'Bitte anmelden.' });
   const owner = plus.ownerOfName(name), stats = await market();
-  const view = () => ({ alarms: plus.alarmList(owner, stats), portfolio: plus.portfolio(owner, stats) });
+  // Trends und Schnäppchen gibt es nur mit Market+, sie werden sonst gar nicht verschickt.
+  const view = () => ({ alarms: plus.alarmList(owner, stats), portfolio: plus.portfolio(owner, stats), admin: plus.isAdmin(owner),
+    plus: plus.isPlus(owner), until: plus.plusUntil(owner), trends: plus.isPlus(owner) ? plus.trends(stats) : null });
   if (req.method === 'GET') return json(req, res, 200, view());
-  // Nur JSON, damit fremde Seiten nichts ändern können.
-  if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return json(req, res, 405, { error: 'POST' });
-  let body = '';
-  for await (const chunk of req) if ((body += chunk).length > 500) return json(req, res, 413, { error: 'Zu groß.' });
-  let input; try { input = JSON.parse(body); } catch { return json(req, res, 400, { error: 'Ungültig.' }); }
-  const item = String(input?.item ?? '').slice(0, 60);
-  const result = input?.action === 'alarm' ? plus.addAlarm(owner, item, String(input.price ?? ''), stats)
-    : input?.action === 'alarm-remove' ? (plus.removeAlarm(owner, item, stats), {})
-    : input?.action === 'holding' ? plus.setHolding(owner, item, input.amount, stats)
+  const change = await input(req, res);
+  if (!change) return;
+  const item = String(change.item ?? '').slice(0, 60);
+  const result = change.action === 'alarm' ? plus.addAlarm(owner, item, String(change.price ?? ''), stats)
+    : change.action === 'alarm-remove' ? (plus.removeAlarm(owner, item, stats), {})
+    : change.action === 'holding' ? plus.setHolding(owner, item, change.amount, stats)
     : { error: 'Ungültig.' };
   return result.error ? json(req, res, 400, { error: result.error }) : json(req, res, 200, view());
 }
@@ -94,6 +118,7 @@ export const startApi = port => createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
     if (path === '/api/mine') return await mine(req, res);
+    if (path === '/api/admin') return await adminPanel(req, res);
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
     if (path.startsWith('/head/') || path.startsWith('/item/')) {
       const id = decodeURIComponent(path.slice(6)).replace(/\.png$/, '');
@@ -112,7 +137,7 @@ export const startApi = port => createServer(async (req, res) => {
     }
     if (path === '/api/market') {
         const stats = await market();
-        return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: plus.spawnerInfo(stats.items), rate: plus.rate(), trends: plus.trends(stats), invite: link(invite()) });
+        return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: plus.spawnerInfo(stats.items), rate: plus.rate(), offer: { price: plus.plusPrice(), payTo: plus.payTo() }, invite: link(invite()) });
       }
     if (!Object.hasOwn(FILES, path)) return json(req, res, 404, { error: 'Nicht gefunden' });
     const [file, type] = FILES[path];

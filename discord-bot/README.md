@@ -50,3 +50,11 @@ Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auk
 - Website: Seiten „Market+“, „Portfolio“ und „Preisalarm“ (Portfolio und Alarme nach Anmeldung mit der Mod; mit `/verify` gilt derselbe Stand in Discord)
 - Mod: `/alarm <item> <preis>`, `/alarm liste`, `/alarm weg <item>`, `/spawnerinfo <name> <anzahl>` und Preise im Spawner-Tooltip
 - Der Spawner-Gewinn ist eine Schätzung: Drops zum Marktpreis mal 500 Mobs pro Stunde. Anderer Wert über die Variable `SPAWNER_RATE`.
+
+### Market+ Abo
+
+1m Spielgeld pro 30 Tage. Frei bleiben Spawner-Gewinn, Item-Info, Portfolio und 5 Preisalarme. Mit Market+: Trends, Schnäppchen, 20 Preisalarme.
+
+Freischalten: Website-Seite „Admin“ (nur sichtbar für Admins) oder im Discord `/plus geben|weg|liste`.
+
+Variablen bei Railway: `ADMIN_NAMES` (Minecraft-Namen der Admins, Komma), `PLUS_PAY_TO` (an wen gezahlt wird), `PLUS_PRICE` (Anzeige, Standard `1m`).
