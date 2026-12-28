@@ -12,6 +12,9 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,6 +45,10 @@ public class SquizyyMod implements ClientModInitializer {
         Events.init();
         Features.init();
         AntiBreak.init();
+        // Mitgeliefertes Texture Pack, unter Optionen -> Ressourcenpakete abschaltbar.
+        ResourceManagerHelper.registerBuiltinResourcePack(Identifier.fromNamespaceAndPath("squizyymod", "black_pvp"),
+            FabricLoader.getInstance().getModContainer("squizyymod").orElseThrow(), Component.literal("Black PvP"),
+            ResourcePackActivationType.DEFAULT_ENABLED);
         Data.refresh();
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("squizyymod", "main"));
         var key = KeyBindingHelper.registerKeyBinding(new KeyMapping("SquizyyMod Menü", InputConstants.KEY_M, category));
