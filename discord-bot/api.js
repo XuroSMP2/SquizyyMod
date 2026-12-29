@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { priceList } from './bot.js';
 import { spawnerList } from './spawner.js';
 import * as plus from './plus.js';
+import { coins } from './order.js';
 import { market } from './market.js';
 import * as twitch from './twitch.js';
 import { head } from './heads.js';
@@ -24,6 +25,7 @@ export const publicData = () => ({
   youtube: link(process.env.YOUTUBE_URL),
   live: twitch.live,
   // Die Mod zeigt Spawner zusammen mit den Marktpreisen.
+  plus: { price: coins(plus.plusPrice()) ?? 1_000_000, payTo: plus.payTo() },
   prices: [...spawnerList().map(s => ({ item: `${s.name}-Spawner`, price: spawnerPrice(s) })), ...priceList()]
 });
 
@@ -50,6 +52,21 @@ async function adminPanel(req, res) {
     console.log(`Market+: ${name} ${change.action} ${player}`);
   }
   return json(req, res, 200, { list: plus.plusList() });
+}
+
+// Die Mod des Zahlungsempfängers meldet eine Zahlung. Er weist sich mit Name und Mod-Code aus.
+async function payment(req, res) {
+  const pay = await input(req, res);
+  if (!pay) return;
+  const name = String(pay.name ?? ''), payer = String(pay.payer ?? ''), id = String(pay.id ?? '').slice(0, 40);
+  if (!plus.payTo() || name.toLowerCase() !== plus.payTo().toLowerCase()) return json(req, res, 403, { error: 'Nicht der Empfänger.' });
+  const ip = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for']?.split(',').pop() ?? req.socket.remoteAddress).trim();
+  if (!allowed('pay:' + ip)) return json(req, res, 429, { error: 'Zu viele Versuche.' });
+  const ok = await checkCode(name, String(pay.code ?? '').toUpperCase());
+  if (ok === null) return json(req, res, 502, { error: 'Der Mod-Server ist gerade nicht erreichbar.' });
+  if (!ok) return json(req, res, 401, { error: 'Name oder Code ist falsch.' });
+  const result = plus.payment(id, payer, Number(pay.amount));
+  return result.error ? json(req, res, 400, result) : json(req, res, 200, result);
 }
 
 // Alarme und Portfolio des angemeldeten Spielers.
@@ -118,6 +135,7 @@ export const startApi = port => createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
     if (path === '/api/mine') return await mine(req, res);
+    if (path === '/api/plus/pay') return await payment(req, res);
     if (path === '/api/admin') return await adminPanel(req, res);
     if (req.method !== 'GET') return json(req, res, 405, { error: 'GET' });
     if (path.startsWith('/head/') || path.startsWith('/item/')) {

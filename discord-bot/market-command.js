@@ -30,7 +30,7 @@ export const plusCommand = new SlashCommandBuilder().setName('plus').setDescript
   .addSubcommand(s => s.setName('liste').setDescription('Alle laufenden Abos'));
 
 const date = time => `<t:${Math.floor(time / 1000)}:D>`;
-const offer = () => `Market+ kostet **${plus.plusPrice()}** (Spielgeld) pro Monat.\n${plus.payTo() ? `Zahle an **${plus.payTo().replaceAll('_', '\\_')}** und mach` : 'Mach'} ein Ticket auf, dann schaltet das Team dich frei.`
+const offer = () => `Market+ kostet **${plus.plusPrice()}** (Spielgeld) pro Monat.\n${plus.payTo() ? `Zahle im Spiel an **${plus.payTo().replaceAll('_', '\\_')}**, du wirst automatisch freigeschaltet. Klappt das nicht, mach` : 'Mach'} ein Ticket auf, dann schaltet das Team dich frei.`
   + `\nDu bekommst Trends, Schnäppchen und mehr Preisalarme. Mit /verify gilt es auch auf der Website.`;
 
 export async function onPlus(i) {

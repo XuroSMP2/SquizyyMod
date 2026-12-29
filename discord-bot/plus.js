@@ -25,6 +25,19 @@ export function grantPlus(owner, months, name, now = Date.now()) {
   return until;
 }
 
+/** Ein Monat je voller Preis. Jede Meldung zählt nur einmal, auch wenn die Mod sie erneut schickt. */
+export function payment(id, payer, amount) {
+  if (!id || !/^\.?\w{3,16}$/.test(payer)) return { error: 'Ungültig.' };
+  const months = Math.min(24, Math.floor(amount / (coins(plusPrice()) ?? 1_000_000)));
+  if (!(months >= 1)) return { error: 'Zu wenig.' };
+  const owner = ownerOfName(payer);
+  if (data.plusSeen.includes(id)) return { until: plusUntil(owner) };
+  data.plusSeen = [...data.plusSeen, id].slice(-200);
+  const until = grantPlus(owner, months, payer);
+  console.log(`Market+: ${payer} zahlt ${amount}, ${months} Monat(e)`);
+  return { until, months };
+}
+
 export function removePlus(owner) {
   const had = Boolean(data.plus[owner]);
   delete data.plus[owner];

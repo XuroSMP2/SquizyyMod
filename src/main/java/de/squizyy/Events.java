@@ -17,7 +17,7 @@ import net.minecraft.sounds.SoundEvents;
 /** Auktion (Gebote per /pay) und Twitch-Giveaway. Autor: xCrazySquizyy */
 public final class Events {
     // Nur Zeilen, die so BEGINNEN. Spielerchat ("Name: ...") zählt damit nicht als Zahlung.
-    private static final String[] PAY = {
+    static final String[] PAY = {
         "^(?:\\[[\\w. ]* head\\]|[^\\w\\[])*(?<name>\\.?\\w{3,16}) hat dir (?<betrag>[\\d.,]+[kKmMbB]?) ?\\$ gegeben\\.?\\s*$"
     };
     private static final Path LOG = FabricLoader.getInstance().getConfigDir().resolve("squizyymod_verlauf.txt");

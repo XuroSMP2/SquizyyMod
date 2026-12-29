@@ -178,7 +178,7 @@ const move = list => table(list.filter(m => matches(title(m.item))), [['Item', m
 // Angebot für alle ohne laufendes Abo.
 const offerCard = () => el('section', 'panel', el('h2', '', 'Market+'),
   el('p', '', t(`${data.offer.price} (Spielgeld) pro Monat: Trends, Schnäppchen und 20 statt 5 Preisalarme.`, `${data.offer.price} (in-game money) per month: trends, deals and 20 instead of 5 price alerts.`)),
-  el('p', '', data.offer.payTo ? t(`Zahle im Spiel an ${data.offer.payTo} und mach im Discord ein Ticket auf. Ein Admin schaltet dich frei.`, `Pay ${data.offer.payTo} in game and open a ticket on Discord. An admin unlocks you.`)
+  el('p', '', data.offer.payTo ? t(`Zahle im Spiel an ${data.offer.payTo}. Du wirst automatisch freigeschaltet, wenn der Empfänger online ist, sonst mach im Discord ein Ticket auf.`, `Pay ${data.offer.payTo} in game. You are unlocked automatically while the receiver is online, otherwise open a ticket on Discord.`)
     : t('Mach im Discord ein Ticket auf. Ein Admin schaltet dich nach der Zahlung frei.', 'Open a ticket on Discord. An admin unlocks you after payment.')),
   ...(me ? [] : [el('p', 'note', t('Schon Abonnent? Dann melde dich mit deinem Code aus der Mod an.', 'Already subscribed? Sign in with your code from the mod.'))]));
 

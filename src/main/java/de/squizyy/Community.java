@@ -14,6 +14,7 @@ public final class Community {
     static volatile JsonObject data = new JsonObject();
     static volatile String status = "Lade...";
     static volatile int version;
+    static volatile String bot = "";
     private static long next;
 
     static void refresh() {
@@ -22,6 +23,7 @@ public final class Community {
         get(CONFIG).thenCompose(config -> {
             String bot = config.has("bot") ? config.get("bot").getAsString().replaceAll("/+$", "") : "";
             if (!bot.startsWith("https://")) throw new IllegalStateException("leer");
+            Community.bot = bot;
             return get(bot + "/api/public");
         }).thenAccept(o -> {
             data = o;

@@ -58,3 +58,5 @@ Die Adresse aus Schritt 2.5 zeigt auch die Website **Nexo Market** (Spawner, Auk
 Freischalten: Website-Seite „Admin“ (nur sichtbar für Admins) oder im Discord `/plus geben|weg|liste`.
 
 Variablen bei Railway: `ADMIN_NAMES` (Minecraft-Namen der Admins, Komma), `PLUS_PAY_TO` (an wen gezahlt wird), `PLUS_PRICE` (Anzeige, Standard `1m`).
+
+**Automatisch:** Hat der Empfänger (`PLUS_PAY_TO`) die Mod und ist online, schaltet seine Mod bei einer Zahlung ab 1m den Zahler frei (1 Monat je 1m, nicht während einer laufenden Auktion). Zahlungen, während er offline ist, trägt ein Admin selbst ein.
