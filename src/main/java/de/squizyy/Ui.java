@@ -17,34 +17,31 @@ public final class Ui {
     static int a() { return THEMES[theme()][0]; }
     static int b() { return THEMES[theme()][1]; }
 
-    // Flächen des SquizyyClient: ruhig und deckend, Farbe nur für das, was aktiv ist.
-    static final int WINDOW = 0xD8100C1C, SIDEBAR = 0xB00A0713, SURFACE = 0xF01A1530, HOVER = 0xF0261F45,
-        BORDER = 0xFF2F2753, OFF = 0xFF423A60, MUTED = 0xFF948EB4;
-
     /** Rechteck mit abgerundeten Ecken. */
     static void round(GuiGraphics g, int x, int y, int w, int h, int color) {
-        int[] inset = h >= 12 ? new int[]{3, 2, 1} : h >= 7 ? new int[]{2, 1} : new int[]{1};
-        int n = inset.length;
-        for (int i = 0; i < n; i++) {
-            g.fill(x + inset[i], y + i, x + w - inset[i], y + i + 1, color);
-            g.fill(x + inset[i], y + h - 1 - i, x + w - inset[i], y + h - i, color);
-        }
-        g.fill(x, y + n, x + w, y + h - n, color);
-    }
-
-    /** Fläche mit dünnem Rand. */
-    static void panel(GuiGraphics g, int x, int y, int w, int h, int fill, int border) {
-        round(g, x, y, w, h, border);
-        round(g, x + 1, y + 1, w - 2, h - 2, fill);
-    }
-
-    /** Schiebeschalter, 18 x 10 Pixel. */
-    static void toggle(GuiGraphics g, int x, int y, boolean on) {
-        round(g, x, y, 18, 10, on ? a() : OFF);
-        round(g, on ? x + 9 : x + 1, y + 1, 8, 8, on ? 0xFFFFFFFF : 0xFFBDB8D6);
+        g.fill(x + 2, y, x + w - 2, y + 1, color);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, color);
+        g.fill(x, y + 2, x + w, y + h - 2, color);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, color);
     }
 
     static boolean galaxy() { return theme() == 0; }
+
+    /** Im Galaxy-Thema werden die dunklen Flächen lila und durchscheinend. */
+    static int tone(int color) {
+        if (!galaxy()) return color;
+        return switch (color) {
+            case 0xFF141422 -> 0xA00C0922;   // Seitenleiste
+            case 0xFF1C1C2C -> 0xB01C1442;   // Zeilen
+            case 0xFF171724 -> 0xB0140F33;
+            case 0xFF25253A -> 0x903A2A7A;   // Maus darüber
+            case 0xFF2C2C44 -> 0xD02A1D5C;   // Knöpfe
+            case 0xFF35354F -> 0xFF4A3A8C;   // Feldrand
+            case 0xFF181828 -> 0xF00B0822;   // Eingabefeld
+            default -> color;
+        };
+    }
 
     private static final Identifier SPACE = Identifier.fromNamespaceAndPath("squizyymod", "textures/gui/galaxy.png");
 
@@ -87,7 +84,9 @@ public final class Ui {
     }
 
     static void card(GuiGraphics g, int x, int y, int w, int h) {
-        panel(g, x, y, w, h, SURFACE, BORDER);
+        round(g, x, y, w, h, galaxy() ? 0xC0160F38 : 0xD0131320);
+        if (galaxy()) g.fill(x + 2, y, x + w - 2, y + 1, 0x70B07CFF);
+        g.fillGradient(x, y + 2, x + 2, y + h - 2, a(), b());
     }
 
     /** Waagerechter Farbverlauf. */

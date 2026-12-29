@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
     private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP"};
-    private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = Ui.MUTED;
+    private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
     private List<String> shown = List.of();
@@ -39,7 +39,7 @@ public class MenuScreen extends Screen {
 
     static boolean chatTab() { return tab == 4; }
 
-    public MenuScreen() { super(Component.literal("SquizyyClient")); }
+    public MenuScreen() { super(Component.literal("SquizyyMod")); }
 
     private void button(String label, int x, int y, int bw, Runnable action) {
         buttons.add(new Btn(x, y, bw, label, false, action));
@@ -329,7 +329,7 @@ public class MenuScreen extends Screen {
             String id = ids.get(scroll + i);
             ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id)));
             int y = top + 46 + i * 20;
-            Ui.round(g, cx, y, cw - 6, 18, Ui.SURFACE);
+            Ui.round(g, cx, y, cw - 6, 18, Ui.tone(0xFF1C1C2C));
             g.renderItem(stack, cx + 3, y + 1);
             String name = stack.isEmpty() ? id : stack.getHoverName().getString();
             g.drawString(font, font.plainSubstrByWidth(name, cw - 170), cx + 24, y + 5, WHITE);
@@ -406,7 +406,7 @@ public class MenuScreen extends Screen {
         scroll = Math.min(scroll, Math.max(0, list.size() - rows));
         for (int i = 0; i < rows && scroll + i < list.size(); i++) {
             int y = top + 88 + i * 14;
-            Ui.round(g, cx, y, cw - 6, 13, (scroll + i) % 2 == 0 ? Ui.SURFACE : 0x80151028);
+            Ui.round(g, cx, y, cw - 6, 13, Ui.tone((scroll + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
             Ui.planet(g, cx + 6, y + 3, list.get(scroll + i).split(":")[0]);
             g.drawString(font, font.plainSubstrByWidth(list.get(scroll + i), cw - 28), cx + 18, y + 3, WHITE);
         }
@@ -441,61 +441,50 @@ public class MenuScreen extends Screen {
         // Kurzes Hereingleiten beim Öffnen.
         float t = Math.min(1f, (System.currentTimeMillis() - opened) / 220f);
         g.pose().pushMatrix();
-        g.pose().translate(0f, (1 - t) * (1 - t) * 14);
-        // Fenster: Sternenhimmel (Thema Galaxy), darüber eine ruhige dunkle Fläche.
-        Ui.round(g, left - 1, top - 1, w + 2, h + 2, Ui.BORDER);
-        Ui.round(g, left, top, w, h, 0xFF0D0A18);
+        g.pose().translate(0f, (1 - t) * (1 - t) * 24);
+        Ui.round(g, left - 3, top - 3, w + 6, h + 6, (Ui.a() & 0xFFFFFF) | 0x30000000);
+        Ui.round(g, left - 1, top - 1, w + 2, h + 2, Ui.a());
+        Ui.round(g, left, top, w, h, 0xFA0E0E18);
         if (Ui.galaxy()) Ui.space(g, left + 1, top + 2, w - 2, h - 4);
-        Ui.round(g, left, top, w, h, Ui.WINDOW);
-        g.fill(left + 1, top + 4, left + 96, top + h - 4, Ui.SIDEBAR);
-        g.fill(left + 96, top + 1, left + 97, top + h - 1, Ui.BORDER);
-        g.fill(left + 97, top + 27, left + w - 1, top + 28, Ui.BORDER);
-        g.drawString(font, "§lSquizyy", left + 9, top + 7, WHITE);
-        g.drawString(font, "§lClient", left + 9 + font.width("§lSquizyy"), top + 7, Ui.a());
-        g.drawString(font, "by xCrazySquizyy", left + 9, top + 18, Ui.MUTED);
+        g.fill(left, top + 27, left + 96, top + h - 2, Ui.tone(0xFF141422));
+        g.fillGradient(left + 96, top + 27, left + w, top + 90, (Ui.a() & 0xFFFFFF) | 0x28000000, 0x00000000);
+        Ui.gradient(g, left + 2, top + 26, w - 4, 2);
+        g.drawString(font, "§l✦ SQUIZYYMOD", left + 9, top + 6, Ui.a());
+        g.drawString(font, "by xCrazySquizyy", left + 9, top + 16, GRAY);
         g.drawString(font, "§l" + TABS[tab], cx, top + 6, WHITE);
         g.pose().pushMatrix();
         g.pose().translate(cx, top + 17f);
         g.pose().scale(0.75f, 0.75f);
-        g.drawString(font, "⚠ Download auf eigene Gefahr", 0, 0, Ui.MUTED);
+        g.drawString(font, "§c⚠ DOWNLOAD AUF EIGENE GEFAHR", 0, 0, WHITE);
         g.pose().popMatrix();
-        int status = left + w - 62;
-        Ui.panel(g, status, top + 7, 54, 14, Ui.SURFACE, Ui.BORDER);
-        Ui.round(g, status + 7, top + 12, 4, 4, Net.online ? 0xFF4FE39A : 0xFFFF5E78);
-        g.drawString(font, Net.online ? "Online" : "Offline", status + 15, top + 10, Ui.MUTED);
-        // Die Markierung gleitet zum aktiven Reiter.
+        Ui.round(g, left + w - 64, top + 6, 56, 15, Net.online ? 0xFF123A25 : 0xFF3A1620);
+        g.drawCenteredString(font, Net.online ? "§a● Online" : "§c● Offline", left + w - 36, top + 10, WHITE);
+        // Markierung gleitet zum aktiven Reiter.
         float target = top + 30 + tab * step;
         marker = marker < 0 ? target : marker + (target - marker) * Math.min(1f, delta * 0.6f);
-        Ui.round(g, left + 6, Math.round(marker), 84, step, (Ui.a() & 0xFFFFFF) | 0x38000000);
-        g.fill(left + 6, Math.round(marker) + 3, left + 8, Math.round(marker) + step - 3, Ui.a());
+        Ui.gradient(g, left + 6, Math.round(marker), 84, step);
         for (int i = 0; i < buttons.size(); i++) {
             Btn b = buttons.get(i);
             boolean hover = b.hit(mouseX, mouseY, i < TABS.length ? step : 19);
             if (i < TABS.length) {
-                if (hover && !b.selected()) Ui.round(g, b.x(), b.y(), b.w(), step, 0x18FFFFFF);
-                float size = Math.min(12, step - 3) / 16f;
+                if (hover && !b.selected()) Ui.round(g, b.x(), b.y(), b.w(), step, Ui.tone(0xFF25253A));
+                int shift = hover && !b.selected() ? 2 : 0;
+                float size = Math.min(16, step - 1) / 16f;
                 g.pose().pushMatrix();
-                g.pose().translate(b.x() + 6, b.y() + (step - 16 * size) / 2);
+                g.pose().translate(b.x() + 3 + shift, b.y() + (step - 16 * size) / 2);
                 g.pose().scale(size, size);
                 g.renderItem(ICONS[i], 0, 0);
                 g.pose().popMatrix();
-                g.drawString(font, b.label(), b.x() + 23, b.y() + (step - 7) / 2, b.selected() || hover ? WHITE : Ui.MUTED);
-                continue;
-            }
-            // Ein/Aus-Knöpfe werden zu Karten mit Schiebeschalter.
-            boolean on = b.label().endsWith(": §aAN"), off = b.label().endsWith(": §cAUS");
-            if (on || off) {
-                Ui.panel(g, b.x(), b.y(), b.w(), 19, hover ? Ui.HOVER : Ui.SURFACE, on ? (Ui.a() & 0xFFFFFF) | 0x90000000 : Ui.BORDER);
-                String name = b.label().substring(0, b.label().lastIndexOf(": §"));
-                g.drawString(font, font.plainSubstrByWidth(name, b.w() - 30), b.x() + 6, b.y() + 6, on ? WHITE : Ui.MUTED);
-                Ui.toggle(g, b.x() + b.w() - 22, b.y() + 5, on);
+                g.drawString(font, b.label(), b.x() + 23 + shift, b.y() + (step - 7) / 2, b.selected() || hover ? WHITE : GRAY);
             } else {
-                Ui.panel(g, b.x(), b.y(), b.w(), 19, hover ? Ui.HOVER : Ui.SURFACE, hover ? Ui.a() : Ui.BORDER);
-                g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + 6, WHITE);
+                Ui.round(g, b.x(), b.y(), b.w(), 19, hover ? Ui.a() : Ui.tone(0xFF2C2C44));
+                if (!hover) g.fill(b.x() + 3, b.y() + 17, b.x() + b.w() - 3, b.y() + 18, Ui.b());
+                g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + 5, WHITE);
             }
         }
         for (EditBox box : boxes) {
-            Ui.panel(g, box.getX() - 7, box.getY() - 6, box.getWidth() + 14, 20, 0xFF0D0A18, box.isFocused() ? Ui.a() : Ui.BORDER);
+            Ui.round(g, box.getX() - 7, box.getY() - 6, box.getWidth() + 14, 20, box.isFocused() ? Ui.a() : Ui.tone(0xFF35354F));
+            Ui.round(g, box.getX() - 6, box.getY() - 5, box.getWidth() + 12, 18, Ui.tone(0xFF181828));
         }
         super.render(g, mouseX, mouseY, delta);
         content(g);
@@ -525,7 +514,7 @@ public class MenuScreen extends Screen {
         int start = scroll;
         for (int i = 0; i < rows && start + i < list.size(); i++) {
             int y = top + 34 + i * 14;
-            Ui.round(g, cx, y, cw - 6, 13, (start + i) % 2 == 0 ? Ui.SURFACE : 0x80151028);
+            Ui.round(g, cx, y, cw - 6, 13, Ui.tone((start + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
             g.drawString(font, font.plainSubstrByWidth(list.get(start + i), cw - 16), cx + 5, y + 3, WHITE);
         }
         scrollbar(g, top + 34, rows * 14, list.size(), rows, start);
