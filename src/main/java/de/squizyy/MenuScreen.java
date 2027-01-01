@@ -199,11 +199,12 @@ public class MenuScreen extends Screen {
             }
             default -> {
                 String[][] keys = {{"HUD", "hud"}, {"Koordinaten", "coords"}, {"Tooltip-Preise", "tooltip"}, {"Killstreak", "streak"},
-                    {"Totems", "totem"}, {"FPS", "fps"}, {"Ping", "ping"}, {"CPS", "cps"}, {"Spielzeit", "playtime"}, {"Rechner", "calc"}};
-                int half = (cw - 4) / 2;
+                    {"Totems", "totem"}, {"FPS", "fps"}, {"Ping", "ping"}, {"CPS", "cps"}, {"Spielzeit", "playtime"}, {"Rechner", "calc"},
+                    {"Verdienst", "earn"}, {"AH-Schutz", "sellguard"}};
+                int half = (cw - 4) / 2, third = (cw - 8) / 3;
                 for (int i = 0; i < keys.length; i++) {
                     String key = keys[i][1];
-                    button(keys[i][0] + ": " + (Options.on(key) ? "§aAN" : "§cAUS"), cx + (i % 2) * (half + 4), top + 30 + (i / 2) * 21, half,
+                    button(keys[i][0] + ": " + (Options.on(key) ? "§aAN" : "§cAUS"), cx + (i % 3) * (third + 4), top + 30 + (i / 3) * 21, third,
                         () -> { Options.toggle(key); rebuildWidgets(); });
                 }
                 boolean gg = Options.get("autogg", "false").equals("true");

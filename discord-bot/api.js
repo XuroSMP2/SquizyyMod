@@ -9,6 +9,7 @@ import { spawnerList } from './spawner.js';
 import * as plus from './plus.js';
 import { coins } from './order.js';
 import { market } from './market.js';
+import * as history from './history.js';
 import * as twitch from './twitch.js';
 import { head } from './heads.js';
 import { itemImage } from './items.js';
@@ -130,7 +131,7 @@ async function account(req, res, path) {
   return json(req, res, 200, { name });
 }
 
-export const startApi = port => createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   try {
     const path = req.url.split('?')[0];
     if (['/api/me', '/api/login', '/api/logout'].includes(path)) return await account(req, res, path);
@@ -153,6 +154,7 @@ export const startApi = port => createServer(async (req, res) => {
       const stats = await market().catch(() => null);
       return json(req, res, 200, { ...publicData(), spawners: plus.spawnerInfo(stats?.items ?? []) });
     }
+    if (path === '/api/history') return json(req, res, 200, { points: history.points(new URL(req.url, 'http://x').searchParams.get('item') ?? '') });
     if (path === '/api/market') {
         const stats = await market();
         return json(req, res, 200, { ...stats, farm: farmItems(stats), spawners: plus.spawnerInfo(stats.items), rate: plus.rate(), offer: { price: plus.plusPrice(), payTo: plus.payTo() }, invite: link(invite()) });
@@ -164,4 +166,9 @@ export const startApi = port => createServer(async (req, res) => {
     console.error(e.message);
     json(req, res, 502, { error: 'Daten gerade nicht erreichbar.' });
   }
-}).listen(port);
+});
+
+export const startApi = port => {
+  history.collect(market);
+  return server.listen(port);
+};

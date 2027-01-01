@@ -175,3 +175,12 @@ form.inline .message{flex-basis:100%;margin:0;color:var(--soft)}
 #item h2{margin-top:0}
 #item form.inline{margin:12px 0}
 .board article .button{margin-top:10px;width:100%}
+
+/* Preisverlauf */
+.history h3{margin-bottom:6px}
+.range{display:flex;justify-content:space-between;color:var(--soft);font-size:13px}
+.chart{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.chart .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
+.chart .area{fill:var(--accent);opacity:.14}
+.chart .cursor{stroke:var(--soft);stroke-width:1;stroke-dasharray:3 3}
+.readout{margin:4px 0;font-size:14px;color:var(--soft)}

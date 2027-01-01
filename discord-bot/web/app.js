@@ -138,6 +138,52 @@ const holdingForm = key => form(t('Ins Portfolio', 'Add to portfolio'), [...(key
 const hidden = key => Object.assign(el('input', ''), { type: 'hidden', name: 'item', value: key });
 const fact = (label, value, className = '') => el('li', '', el('span', '', label), el('b', className, value));
 
+// Preisverlauf als Stufenlinie: ein Preis gilt, bis er sich ändert.
+const SVG = 'http://www.w3.org/2000/svg';
+const shape = (tag, attributes) => {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+  return e;
+};
+const when = time => new Date(time).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function chart(points, now = Date.now()) {
+  if (!points.length) return el('p', 'note', t('Der Verlauf wird ab jetzt gesammelt.', 'History is being collected from now on.'));
+  const all = [...points, [now, points.at(-1)[1]]], W = 320, H = 110;
+  const prices = all.map(p => p[1]), low = Math.min(...prices), high = Math.max(...prices), start = all[0][0], span = now - start || 1;
+  const x = time => 2 + (time - start) / span * (W - 4), y = price => high === low ? H / 2 : H - 6 - (price - low) / (high - low) * (H - 12);
+  const line = all.map(([time, price], i) => i ? `H${x(time).toFixed(1)}V${y(price).toFixed(1)}` : `M${x(time).toFixed(1)} ${y(price).toFixed(1)}`).join('');
+  const first = all[0][1], last = all.at(-1)[1], percent = first > 0 ? (last / first - 1) * 100 : 0;
+  const svg = shape('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img' });
+  svg.setAttribute('aria-label', t(`Preisverlauf von ${money(first)} auf ${money(last)}`, `Price history from ${money(first)} to ${money(last)}`));
+  const cursor = shape('line', { y1: 0, y2: H, class: 'cursor' });
+  svg.append(shape('path', { d: `${line}V${H}H${x(start)}Z`, class: 'area' }), shape('path', { d: line, class: 'line' }), cursor);
+  const readout = el('p', 'readout');
+  const rest = () => {
+    cursor.style.display = 'none';
+    readout.replaceChildren(t(`Seit ${when(start)}: `, `Since ${when(start)}: `),
+      el('b', percent > 0 ? 'up' : percent < 0 ? 'down' : '', `${percent > 0 ? '+' : ''}${num(Math.round(percent * 10) / 10)} %`));
+  };
+  svg.onpointermove = svg.onpointerdown = e => {
+    const box = svg.getBoundingClientRect();
+    const time = start + Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * span;
+    const point = all.findLast(p => p[0] <= time) ?? all[0];
+    cursor.setAttribute('x1', x(time));
+    cursor.setAttribute('x2', x(time));
+    cursor.style.display = '';
+    readout.replaceChildren(`${when(time)}: `, el('b', 'gold', money(point[1])));
+  };
+  svg.onpointerleave = rest;
+  rest();
+  return el('div', '', el('div', 'range', el('span', '', `${t('Tief', 'Low')} ${money(low)}`), el('span', '', `${t('Hoch', 'High')} ${money(high)}`)), svg, readout);
+}
+function priceHistory(key) {
+  const box = el('section', 'history', el('h3', '', t('Preisverlauf', 'Price history')));
+  fetch('/api/history?item=' + encodeURIComponent(key)).then(r => r.ok ? r.json() : Promise.reject())
+    .then(answer => box.append(chart(answer.points)))
+    .catch(() => box.append(el('p', 'note', t('Verlauf gerade nicht erreichbar.', 'History is not available right now.'))));
+  return box;
+}
+
 // Item-Info: Preise, Angebote und bei Spawnern, was wir für wie viele Stück zahlen.
 function itemInfo(key) {
   const spawner = spawnerOf(key), item = data.items.find(i => i.item === key);
@@ -159,6 +205,7 @@ function itemInfo(key) {
   close.type = 'button';
   close.onclick = () => $('item').close();
   $('item').replaceChildren(el('h2', 'named', keyIcon(key), keyName(key)), el('label', '', el('span', '', t('Anzahl', 'Amount')), count), facts,
+    ...(spawner ? [] : [priceHistory(key)]),
     ...(spawner ? [el('p', 'note', t(`Gewinn geschätzt mit ${data.rate} Mobs pro Stunde, ohne Looting, Drops zum Marktpreis.`, `Profit estimated at ${data.rate} mobs per hour, no looting, drops at market price.`))] : [
       ...rows(t('Günstigste Angebote, pro Stück', 'Cheapest offers, each'), data.auctions.filter(a => a.item === key && a.buyNow).sort((a, b) => a.buyNow / a.amount - b.buyNow / b.amount).slice(0, 5),
         a => [`${num(a.amount)}x ${a.seller}`, money(a.buyNow / a.amount)]),

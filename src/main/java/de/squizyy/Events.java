@@ -4,6 +4,8 @@ import java.net.URI;
 import java.net.http.WebSocket;
 import java.nio.file.*;
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletionStage;
 import java.util.regex.*;
@@ -133,7 +135,11 @@ public final class Events {
         saveRefunds();
         Net.say("§6[Auktion] " + result);
         announce((sold ? "VERKAUFT! " : "Auktion beendet. ") + result);
-        try { Files.writeString(LOG, result + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND); }
+        if (sold) Trade.add(r.get(0).getValue());
+        // Im Verlauf stehen zusätzlich Zeit, Bieterzahl und das zweite Gebot, damit es keinen Streit gibt.
+        String entry = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM. HH:mm")) + " " + result + " (" + r.size() + " Bieter"
+            + (r.size() > 1 ? ", 2. " + r.get(1).getKey() + " $" + r.get(1).getValue() : "") + ")";
+        try { Files.writeString(LOG, entry + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND); }
         catch (Exception ignored) { }
     }
 

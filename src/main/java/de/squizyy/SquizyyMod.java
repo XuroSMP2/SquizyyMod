@@ -47,6 +47,7 @@ public class SquizyyMod implements ClientModInitializer {
         AntiBreak.init();
         Alarms.init();
         PlusPay.init();
+        Trade.init();
         Community.refresh();
         // Mitgeliefertes Texture Pack, unter Optionen -> Ressourcenpakete abschaltbar.
         ResourceManagerHelper.registerBuiltinResourcePack(Identifier.fromNamespaceAndPath("squizyymod", "black_pvp"),

@@ -208,6 +208,7 @@ public final class Features {
             long min = (now - started) / 60_000;
             lines.add("§7Spielzeit §f" + min / 60 + "h " + min % 60 + "m");
         }
+        if (Options.on("earn")) lines.add(Trade.line());
         if (lines.isEmpty()) return;
         int w = lines.stream().mapToInt(mc.font::width).max().orElse(0) + 14;
         Ui.card(g, 4, y, w, 6 + lines.size() * 10);
