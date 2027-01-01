@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP", "Admin"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
@@ -31,11 +31,11 @@ public class MenuScreen extends Screen {
     private final long opened = System.currentTimeMillis();
     private float marker = -1;
     private long nextCode;
-    private int step, community;
+    private int step, community, admin;
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
         new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
-        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD)};
+        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COMMAND_BLOCK)};
 
     static boolean chatTab() { return tab == 4; }
 
@@ -197,6 +197,7 @@ public class MenuScreen extends Screen {
                 button("Anti-Break stoppt ab: " + AntiBreak.limit() + " Haltbarkeit", cx, top + 34 + 3 * 23, cw,
                     () -> { AntiBreak.nextLimit(); rebuildWidgets(); });
             }
+            case 13 -> adminWidgets(y, y2, y3);
             default -> {
                 String[][] keys = {{"HUD", "hud"}, {"Koordinaten", "coords"}, {"Tooltip-Preise", "tooltip"}, {"Killstreak", "streak"},
                     {"Totems", "totem"}, {"FPS", "fps"}, {"Ping", "ping"}, {"CPS", "cps"}, {"Spielzeit", "playtime"}, {"Rechner", "calc"},
@@ -219,10 +220,78 @@ public class MenuScreen extends Screen {
         if (!boxes.isEmpty() && tab != 8) setInitialFocus(boxes.get(0));
     }
 
+    private EditBox draft(String hint, int x, int y, int bw, int max, String value, java.util.function.Consumer<String> keep) {
+        EditBox b = box(hint, x, y, bw, max);
+        b.setValue(value);
+        b.setResponder(keep);
+        return b;
+    }
+
+    private void adminWidgets(int y, int y2, int y3) {
+        admin = Admin.version;
+        Community.refresh();
+        String[] modes = {"Ränge", "Chat", "Market+"};
+        int quarter = (cw - 12) / 4, third = (cw - 8) / 3;
+        for (int i = 0; i < modes.length; i++) {
+            int m = i;
+            button((Admin.mode == i ? "§e" : "") + modes[i], cx + i * (quarter + 4), top + 32, quarter,
+                () -> { Admin.mode = m; Admin.status = ""; scroll = 0; rebuildWidgets(); });
+        }
+        button("Abmelden", cx + 3 * (quarter + 4), top + 32, quarter, () -> { Admin.logout(); rebuildWidgets(); });
+        if (!Admin.loggedIn()) {
+            button(Admin.mode == 2 ? "Anmelden" : "Passwort einfügen & anmelden", cx, y, cw, Admin::login);
+            return;
+        }
+        if (Admin.mode == 0) {
+            draft("Spielername", cx, y2, cw - 94, 17, Admin.draftName, v -> Admin.draftName = v);
+            button(Admin.RANKS[Admin.rank].toUpperCase(Locale.ROOT), cx + cw - 90, y2, 90,
+                () -> { Admin.rank = (Admin.rank + 1) % Admin.RANKS.length; rebuildWidgets(); });
+            button("Rang geben", cx, y, third, Admin::giveRank);
+            button("Entfernen", cx + third + 4, y, third, Admin::removeRank);
+        } else if (Admin.mode == 1) {
+            draft("Wort", cx, y3, cw - 148, 30, Admin.draftWord, v -> Admin.draftWord = v);
+            button("Sperren", cx + cw - 144, y3, 70, Admin::addWord);
+            button("Freigeben", cx + cw - 70, y3, 70, Admin::removeWord);
+            draft("Spielername", cx, y2, cw - 94, 30, Admin.draftName, v -> Admin.draftName = v);
+            draft("Minuten", cx + cw - 90, y2, 90, 6, Admin.draftNumber, v -> Admin.draftNumber = v);
+            button("Stumm", cx, y, third, Admin::mute);
+            button("Entstummen", cx + third + 4, y, third, Admin::unmute);
+        } else {
+            draft("Spielername", cx, y2, cw - 94, 17, Admin.draftName, v -> Admin.draftName = v);
+            draft("Monate (1)", cx + cw - 90, y2, 90, 2, Admin.draftNumber, v -> Admin.draftNumber = v);
+            button("Freischalten", cx, y, third, Admin::grantPlus);
+            button("Beenden", cx + third + 4, y, third, Admin::revokePlus);
+        }
+        button("Neu laden", cx + 2 * third + 8, y, third, Admin::reload);
+    }
+
+    private void adminContent(GuiGraphics g) {
+        g.drawString(font, font.plainSubstrByWidth(Admin.status, cw), cx, top + 55, GRAY);
+        if (!Admin.loggedIn()) {
+            String[] help = Admin.mode == 2
+                ? new String[] {"Market+ verwalten.", "Dein Name muss in ADMIN_NAMES stehen."}
+                : new String[] {"1. Team-Passwort kopieren", "2. Unten auf den Knopf klicken", "Das Passwort wird nicht angezeigt."};
+            for (int i = 0; i < help.length; i++) g.drawString(font, font.plainSubstrByWidth(help[i], cw), cx, top + 76 + i * 13, WHITE);
+            return;
+        }
+        List<String> list = Admin.lines();
+        int bottom = Admin.mode == 1 ? 76 : 54, start = top + 67;
+        int rows = Math.max(1, (top + h - bottom - start) / 14);
+        scroll = Math.min(scroll, Math.max(0, list.size() - rows));
+        for (int i = 0; i < rows && scroll + i < list.size(); i++) {
+            int y = start + i * 14;
+            Ui.round(g, cx, y, cw - 6, 13, Ui.tone((scroll + i) % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
+            g.drawString(font, font.plainSubstrByWidth(list.get(scroll + i), cw - 16), cx + 5, y + 3, WHITE);
+        }
+        if (list.isEmpty()) g.drawString(font, "Noch nichts da.", cx, start + 4, GRAY);
+        scrollbar(g, start, rows * 14, list.size(), rows, scroll);
+    }
+
     private void open(int t) { tab = t; scroll = 0; rebuildWidgets(); }
 
     @Override public void tick() {
         if (tab == 2 && wasAuction != Events.auction) rebuildWidgets();
+        if (tab == 13 && admin != Admin.version) rebuildWidgets();
         if (tab == 10 || tab == 11) {
             Community.refresh();
             if (community != Community.version) rebuildWidgets();
@@ -494,6 +563,7 @@ public class MenuScreen extends Screen {
 
     private void content(GuiGraphics g) {
         if (tab == 0) { home(g); return; }
+        if (tab == 13) { adminContent(g); return; }
         if (tab == 9) { profile(g); return; }
         if (tab == 10) { discord(g); return; }
         if (tab == 11) { media(g); return; }
