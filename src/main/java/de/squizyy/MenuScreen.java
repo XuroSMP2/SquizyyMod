@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP", "Admin"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP", "Admin", "Updates"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
@@ -35,7 +35,7 @@ public class MenuScreen extends Screen {
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
         new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
-        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COMMAND_BLOCK)};
+        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COMMAND_BLOCK), new ItemStack(Items.CLOCK)};
 
     static boolean chatTab() { return tab == 4; }
 
@@ -154,7 +154,8 @@ public class MenuScreen extends Screen {
                 button("Feind", cx + third + 4, y, third, () -> Features.note(value(0), "feind"));
                 button("Neutral", cx + 2 * third + 8, y, third, () -> Features.note(value(0), "neutral"));
             }
-            case 7 -> {
+            case 14 -> {
+                Update.loadChangelog();
                 boolean auto = Options.on("autoupdate");
                 int half = (cw - 4) / 2;
                 button("Auto-Update: " + (auto ? "§aAN" : "§cAUS"), cx, y, half, () -> { Options.toggle("autoupdate"); rebuildWidgets(); });
@@ -287,6 +288,30 @@ public class MenuScreen extends Screen {
         scrollbar(g, start, rows * 14, list.size(), rows, scroll);
     }
 
+    private void updates(GuiGraphics g) {
+        Update.loadChangelog();
+        Ui.card(g, cx, top + 34, cw, 30);
+        g.drawString(font, "Installiert: §f" + Update.version(), cx + 9, top + 39, GRAY);
+        g.drawString(font, font.plainSubstrByWidth(Update.status, cw - 18), cx + 9, top + 51, WHITE);
+        // Lange Zeilen auf die Fensterbreite umbrechen.
+        List<String> list = new ArrayList<>();
+        for (String line : Update.changelog) {
+            String rest = line;
+            while (font.width(rest) > cw - 16) {
+                int cut = rest.lastIndexOf(' ', font.plainSubstrByWidth(rest, cw - 16).length());
+                if (cut <= 4) break;
+                list.add(rest.substring(0, cut));
+                rest = "  " + rest.substring(cut + 1);
+            }
+            list.add(rest);
+        }
+        int start = top + 70, rows = Math.max(1, (top + h - 32 - start) / 11);
+        scroll = Math.min(scroll, Math.max(0, list.size() - rows));
+        for (int i = 0; i < rows && scroll + i < list.size(); i++)
+            g.drawString(font, font.plainSubstrByWidth(list.get(scroll + i), cw - 10), cx + 2, start + i * 11, WHITE);
+        scrollbar(g, start, rows * 11, list.size(), rows, scroll);
+    }
+
     private void open(int t) { tab = t; scroll = 0; rebuildWidgets(); }
 
     @Override public void tick() {
@@ -339,10 +364,7 @@ public class MenuScreen extends Screen {
         switch (tab) {
             case 1 -> out.addAll(Features.itemDetails(detail));
             case 6 -> out.addAll(Features.profile(value(0)));
-            case 7 -> {
-                out.add("Update: " + Update.status);
-                out.addAll(Update.meta);
-            }
+            case 7 -> out.addAll(Update.meta);
             case 2 -> {
                 if (Events.auction) {
                     out.add("§6" + Events.item + (Events.paused ? " §ePAUSE" : " §f- noch " + Events.secondsLeft() + "s"));
@@ -545,7 +567,7 @@ public class MenuScreen extends Screen {
                 g.pose().scale(size, size);
                 g.renderItem(ICONS[i], 0, 0);
                 g.pose().popMatrix();
-                g.drawString(font, b.label(), b.x() + 23 + shift, b.y() + (step - 7) / 2, b.selected() || hover ? WHITE : GRAY);
+                g.drawString(font, i == 14 && Update.ready() ? b.label() + " §a●" : b.label(), b.x() + 23 + shift, b.y() + (step - 7) / 2, b.selected() || hover ? WHITE : GRAY);
             } else {
                 Ui.round(g, b.x(), b.y(), b.w(), 19, hover ? Ui.a() : Ui.tone(0xFF2C2C44));
                 if (!hover) g.fill(b.x() + 3, b.y() + 17, b.x() + b.w() - 3, b.y() + 18, Ui.b());
@@ -564,6 +586,7 @@ public class MenuScreen extends Screen {
     private void content(GuiGraphics g) {
         if (tab == 0) { home(g); return; }
         if (tab == 13) { adminContent(g); return; }
+        if (tab == 14) { updates(g); return; }
         if (tab == 9) { profile(g); return; }
         if (tab == 10) { discord(g); return; }
         if (tab == 11) { media(g); return; }

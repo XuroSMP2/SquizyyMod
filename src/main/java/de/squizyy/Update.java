@@ -16,6 +16,10 @@ public final class Update {
     static volatile String status = "Noch nicht geprüft";
     static volatile List<String> meta = List.of("Lade Meta...");
     private static volatile byte[] pending;
+    // Der Changelog liegt als Textdatei im Projekt und lässt sich ohne neue Version ändern.
+    private static final String CHANGELOG = "https://raw.githubusercontent.com/XuroSMP2/SquizyyMod/main/CHANGELOG.md";
+    static volatile List<String> changelog = List.of("§7Lade Changelog...");
+    private static long nextLog;
     private static long nextMeta, nextCheck;
     private static Path jar;
 
@@ -31,6 +35,29 @@ public final class Update {
             try (var out = Files.newOutputStream(jar)) { out.write(pending); } catch (Exception ignored) { }
         }));
     }
+
+    /** Beim Öffnen des Updates-Reiters, höchstens alle 5 Minuten. */
+    static void loadChangelog() {
+        if (System.currentTimeMillis() < nextLog) return;
+        nextLog = System.currentTimeMillis() + 300_000;
+        get(CHANGELOG, HttpResponse.BodyHandlers.ofString()).thenAccept(text -> {
+            List<String> out = new ArrayList<>();
+            for (String line : text.replace("§", "").split("\\R")) {
+                if (line.startsWith("## ")) {
+                    if (!out.isEmpty()) out.add("");
+                    out.add("§6§l" + line.substring(3).trim());
+                } else if (line.startsWith("- ")) out.add("• " + line.substring(2).trim());
+                else if (!line.isBlank()) out.add("§7" + line.trim());
+            }
+            changelog = out;
+        }).exceptionally(t -> {
+            nextLog = System.currentTimeMillis() + 15_000;
+            changelog = List.of("§cChangelog gerade nicht erreichbar.");
+            return null;
+        });
+    }
+
+    static boolean ready() { return pending != null; }
 
     static String version() {
         return FabricLoader.getInstance().getModContainer("squizyymod").orElseThrow().getMetadata().getVersion().getFriendlyString();
