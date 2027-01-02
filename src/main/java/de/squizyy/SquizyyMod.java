@@ -48,6 +48,7 @@ public class SquizyyMod implements ClientModInitializer {
         Alarms.init();
         PlusPay.init();
         Trade.init();
+        Notes.init();
         Community.refresh();
         // Mitgeliefertes Texture Pack, unter Optionen -> Ressourcenpakete abschaltbar.
         ResourceManagerHelper.registerBuiltinResourcePack(Identifier.fromNamespaceAndPath("squizyymod", "black_pvp"),
@@ -64,7 +65,7 @@ public class SquizyyMod implements ClientModInitializer {
             if (mc.player == null) { bountyWarned = false; return; }
             if (openMenu) { openMenu = false; mc.setScreen(new MenuScreen()); }
             Net.tick();
-            if (ticks % 20 == 0) { track(mc); bounty(mc); }
+            if (ticks % 20 == 0) { track(mc); bounty(mc); Notes.tick(); }
             if (ticks % 200 == 0) { Alarms.check(); PlusPay.tick(); }
         });
 
@@ -148,27 +149,43 @@ public class SquizyyMod implements ClientModInitializer {
         var mc = Minecraft.getInstance();
         if (mc.player == null || !Options.on("hud")) return;
         int y = 6;
+        Layout.boxes.remove("coords");
+        Layout.boxes.remove("armor");
         if (Options.on("coords")) {
             var p = mc.player.blockPosition();
             String xyz = "XYZ " + p.getX() + " / " + p.getY() + " / " + p.getZ();
-            Ui.card(g, 4, y, mc.font.width(xyz) + 14, 15);
-            g.drawString(mc.font, xyz, 11, y + 4, 0xFFFFFFFF);
-            y += 19;
+            int[] at = Layout.place(g, "coords", 4, y, mc.font.width(xyz) + 14, 15);
+            Ui.card(g, at[0], at[1], at[2], 15);
+            g.drawString(mc.font, xyz, at[0] + 7, at[1] + 4, 0xFFFFFFFF);
+            if (!Layout.moved("coords")) y += 19;
         }
+        // Erst messen, damit sich die Rüstung als Block verschieben lässt.
+        List<ItemStack> items = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        int width = 70;
         for (EquipmentSlot slot : SLOTS) {
             ItemStack s = mc.player.getItemBySlot(slot);
             if (!s.isDamageableItem()) continue;
             int left = s.getMaxDamage() - s.getDamageValue();
-            int pct = left * 100 / s.getMaxDamage();
-            int color = pct > 50 ? 0xFF55FF88 : pct > 15 ? 0xFFFFD94A : 0xFFFF4D5E;
-            String text = left + " (" + pct + "%)" + eta(slot, left);
-            int w = Math.max(70, mc.font.width(text) + 30);
-            Ui.card(g, 4, y, w, 21);
-            g.renderItem(s, 9, y + 2);
-            g.drawString(mc.font, text, 29, y + 4, 0xFFFFFFFF);
-            g.fill(29, y + 15, w, y + 17, 0xFF303048);
-            g.fill(29, y + 15, 29 + (w - 29) * pct / 100, y + 17, color);
-            y += 23;
+            String text = left + " (" + left * 100 / s.getMaxDamage() + "%)" + eta(slot, left);
+            items.add(s);
+            texts.add(text);
+            width = Math.max(width, mc.font.width(text) + 30);
+        }
+        if (!items.isEmpty()) {
+            int[] at = Layout.place(g, "armor", 4, y, width, items.size() * 23 - 2);
+            for (int i = 0; i < items.size(); i++) {
+                ItemStack s = items.get(i);
+                int x = at[0], row = at[1] + i * 23;
+                int pct = (s.getMaxDamage() - s.getDamageValue()) * 100 / s.getMaxDamage();
+                int color = pct > 50 ? 0xFF55FF88 : pct > 15 ? 0xFFFFD94A : 0xFFFF4D5E;
+                Ui.card(g, x, row, width, 21);
+                g.renderItem(s, x + 5, row + 2);
+                g.drawString(mc.font, texts.get(i), x + 25, row + 4, 0xFFFFFFFF);
+                g.fill(x + 25, row + 15, x + width - 4, row + 17, 0xFF303048);
+                g.fill(x + 25, row + 15, x + 25 + (width - 29) * pct / 100, row + 17, color);
+            }
+            if (!Layout.moved("armor")) y += items.size() * 23;
         }
         Features.hud(g, y);
     }

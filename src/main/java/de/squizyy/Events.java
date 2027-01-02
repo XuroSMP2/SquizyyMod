@@ -257,11 +257,12 @@ public final class Events {
             if (r.isEmpty()) lines.add("§7Gebote per /pay, ab $" + minBid);
         }
         if (giveaway) lines.add("§d§lGiveaway §f" + keyword + " §7(" + entries.size() + ")");
+        Layout.boxes.remove("event");
         if (lines.isEmpty()) return;
         var font = Minecraft.getInstance().font;
         int w = lines.stream().mapToInt(font::width).max().orElse(0) + 10;
-        int x = g.guiWidth() - w - 4;
-        Ui.card(g, x, 4, w, 6 + lines.size() * 11);
-        for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), x + 6, 8 + i * 11, 0xFFFFFFFF);
+        int[] at = Layout.place(g, "event", g.guiWidth() - w - 4, 4, w, 6 + lines.size() * 11);
+        Ui.card(g, at[0], at[1], w, at[3]);
+        for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), at[0] + 6, at[1] + 4 + i * 11, 0xFFFFFFFF);
     }
 }

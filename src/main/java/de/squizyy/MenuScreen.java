@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP", "Admin", "Updates"};
+    private static final String[] TABS = {"Start", "Preise", "Auktion", "Giveaway", "Freunde", "Stats", "Spieler", "Meta", "Optionen", "Profil", "Discord", "Media", "PvP", "Admin", "Updates", "Notizen"};
     private static final int WHITE = 0xFFFFFFFF, GOLD = 0xFFFFAA00, GRAY = 0xFF9999AA;
     private static int tab;
     private String detail;
@@ -35,7 +35,9 @@ public class MenuScreen extends Screen {
     private static final ItemStack[] ICONS = {new ItemStack(Items.COMPASS), new ItemStack(Items.EMERALD), new ItemStack(Items.GOLD_INGOT),
         new ItemStack(Items.FIREWORK_ROCKET), new ItemStack(Items.PLAYER_HEAD), new ItemStack(Items.ENDER_PEARL),
         new ItemStack(Items.SPYGLASS), new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.COMPARATOR), new ItemStack(Items.NAME_TAG),
-        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COMMAND_BLOCK), new ItemStack(Items.CLOCK)};
+        new ItemStack(Items.BELL), new ItemStack(Items.JUKEBOX), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COMMAND_BLOCK), new ItemStack(Items.CLOCK), new ItemStack(Items.PAPER)};
+    private static String noteName = "", noteText = "";
+    private int removing = -1;
 
     static boolean chatTab() { return tab == 4; }
 
@@ -199,6 +201,16 @@ public class MenuScreen extends Screen {
                     () -> { AntiBreak.nextLimit(); rebuildWidgets(); });
             }
             case 13 -> adminWidgets(y, y2, y3);
+            case 15 -> {
+                removing = -1;
+                draft("Name", cx, y2, 90, 17, noteName, v -> noteName = v);
+                draft("z. B. schuldet mir 500k", cx + 94, y2, cw - 94, 60, noteText, v -> noteText = v);
+                int third = (cw - 8) / 3;
+                button("Merken", cx, y, third, this::addNote);
+                button("Timer: " + (Notes.minutes() == 0 ? "§cAUS" : "§a" + Notes.minutes() + "m"), cx + third + 4, y, third,
+                    () -> { Notes.nextMinutes(); rebuildWidgets(); });
+                button("Geleert", cx + 2 * third + 8, y, third, Notes::restart);
+            }
             default -> {
                 String[][] keys = {{"HUD", "hud"}, {"Koordinaten", "coords"}, {"Tooltip-Preise", "tooltip"}, {"Killstreak", "streak"},
                     {"Totems", "totem"}, {"FPS", "fps"}, {"Ping", "ping"}, {"CPS", "cps"}, {"Spielzeit", "playtime"}, {"Rechner", "calc"},
@@ -214,6 +226,7 @@ public class MenuScreen extends Screen {
                     () -> { Options.set("autogg", String.valueOf(!gg)); rebuildWidgets(); });
                 button("Farbe: " + Ui.NAMES[Ui.theme()], cx, top + 135 , half,
                     () -> { Options.set("theme", String.valueOf(Ui.theme() + 1)); rebuildWidgets(); });
+                button("HUD verschieben", cx, top + 114, cw, () -> minecraft.setScreen(new HudScreen()));
                 box("https://name.netlify.app", cx, top + 164, cw, 100).setValue(Net.url());
                 button("Speichern & neu verbinden", cx, top + 185, 150, () -> Net.setUrl(value(0)));
             }
@@ -312,6 +325,30 @@ public class MenuScreen extends Screen {
         scrollbar(g, start, rows * 11, list.size(), rows, scroll);
     }
 
+    private void addNote() {
+        Notes.add(noteName, noteText);
+        noteName = noteText = "";
+        scroll = 0;
+        rebuildWidgets();
+    }
+
+    private void notes(GuiGraphics g) {
+        String timer = Notes.timerLine();
+        g.drawString(font, timer == null ? "§7Spawner-Timer ist aus." : timer, cx, top + 34, WHITE);
+        var list = Notes.list();
+        int start = top + 48, rows = Math.max(1, (top + h - 54 - start) / 14);
+        scroll = Math.min(scroll, Math.max(0, list.size() - rows));
+        for (int i = 0; i < rows && scroll + i < list.size(); i++) {
+            int y = start + i * 14, index = scroll + i;
+            Ui.round(g, cx, y, cw - 6, 13, Ui.tone(index % 2 == 0 ? 0xFF1C1C2C : 0xFF171724));
+            g.drawString(font, font.plainSubstrByWidth(list.get(index).replace("§", ""), cw - 56), cx + 5, y + 3, WHITE);
+            String mark = removing == index ? "§cSicher?" : "§8✖";
+            g.drawString(font, mark, cx + cw - 10 - font.width(mark), y + 3, WHITE);
+        }
+        if (list.isEmpty()) g.drawString(font, "Noch keine Notizen.", cx, start + 4, GRAY);
+        scrollbar(g, start, rows * 14, list.size(), rows, scroll);
+    }
+
     private void open(int t) { tab = t; scroll = 0; rebuildWidgets(); }
 
     @Override public void tick() {
@@ -338,6 +375,15 @@ public class MenuScreen extends Screen {
             Btn b = buttons.get(i);
             if (b.hit(event.x(), event.y(), i < TABS.length ? step : 19)) { b.action().run(); return true; }
         }
+        // Löschen braucht zwei Klicks, damit nichts aus Versehen weg ist.
+        if (tab == 15 && event.x() >= cx + cw - 50 && event.x() < cx + cw && event.y() >= top + 48 && event.y() < top + h - 54) {
+            int index = scroll + (int) (event.y() - top - 48) / 14;
+            if (index < Notes.list().size()) {
+                if (removing == index) { Notes.remove(index); removing = -1; }
+                else removing = index;
+                return true;
+            }
+        }
         // Klick auf eine Preiszeile öffnet die Details.
         if (tab == 1 && detail == null && event.x() >= cx && event.x() < cx + cw && event.y() >= top + 46) {
             int i = (int) (event.y() - top - 46) / 20;
@@ -349,6 +395,7 @@ public class MenuScreen extends Screen {
     @Override public boolean keyPressed(KeyEvent event) {
         if (event.isConfirmation() && !boxes.isEmpty()) {
             if (tab == 4) friend("add");
+            if (tab == 15) addNote();
             return true;
         }
         return super.keyPressed(event);
@@ -356,6 +403,7 @@ public class MenuScreen extends Screen {
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
         scroll = Math.max(0, scroll - (int) Math.signum(dy) * 2);
+        removing = -1;
         return true;
     }
 
@@ -587,6 +635,7 @@ public class MenuScreen extends Screen {
         if (tab == 0) { home(g); return; }
         if (tab == 13) { adminContent(g); return; }
         if (tab == 14) { updates(g); return; }
+        if (tab == 15) { notes(g); return; }
         if (tab == 9) { profile(g); return; }
         if (tab == 10) { discord(g); return; }
         if (tab == 11) { media(g); return; }

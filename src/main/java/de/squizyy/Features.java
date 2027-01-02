@@ -209,9 +209,13 @@ public final class Features {
             lines.add("§7Spielzeit §f" + min / 60 + "h " + min % 60 + "m");
         }
         if (Options.on("earn")) lines.add(Trade.line());
+        String timer = Notes.timerLine();
+        if (timer != null) lines.add(timer);
+        Layout.boxes.remove("info");
         if (lines.isEmpty()) return;
         int w = lines.stream().mapToInt(mc.font::width).max().orElse(0) + 14;
-        Ui.card(g, 4, y, w, 6 + lines.size() * 10);
-        for (int i = 0; i < lines.size(); i++) g.drawString(mc.font, lines.get(i), 11, y + 4 + i * 10, 0xFFFFFFFF);
+        int[] at = Layout.place(g, "info", 4, y, w, 6 + lines.size() * 10);
+        Ui.card(g, at[0], at[1], w, at[3]);
+        for (int i = 0; i < lines.size(); i++) g.drawString(mc.font, lines.get(i), at[0] + 7, at[1] + 4 + i * 10, 0xFFFFFFFF);
     }
 }

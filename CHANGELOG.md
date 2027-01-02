@@ -1,3 +1,8 @@
+## 1.0.78 - 02.01.2027
+- HUD-Editor: Anzeigen mit der Maus verschieben (Optionen)
+- Neuer Reiter "Notizen" für Schulden und Absprachen
+- Spawner-Timer erinnert ans Leeren
+
 ## 1.0.77 - 02.01.2027
 - Neuer Reiter "Updates" mit Changelog
 
